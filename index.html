@@ -9,19 +9,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
-<script>
-window.__mqttFallback=function(){
-  var urls=["https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
-            "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"];
-  (function next(i){
-    if(typeof mqtt!=="undefined"||i>=urls.length)return;
-    var sc=document.createElement("script");sc.src=urls[i];
-    sc.onerror=function(){next(i+1);};
-    document.head.appendChild(sc);
-  })(0);
-};
-</script>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" onerror="window.__mqttFallback()"></script>
+<!-- MQTT.js se carga de forma asincrona con varios CDN y limite de tiempo
+     (ver ensureMqttLoaded): un CDN lento ya no bloquea la pagina ni se
+     confunde con un fallo de los servidores de mensajeria. -->
 <style>
   :root{
     color-scheme: light dark;
@@ -208,6 +198,8 @@ window.__mqttFallback=function(){
   .section-title{font-size:1.2rem;margin:20px 0 2px}
   .hidden{display:none !important}
   .foot-note{text-align:center;color:var(--muted);font-weight:700;font-size:.88rem;margin-top:22px}
+  .conn-diag{text-align:center;color:var(--muted);font-weight:700;font-size:.8rem;line-height:1.5;margin:12px auto 0;max-width:56ch;overflow-wrap:anywhere}
+  .conn-diag b{color:var(--ink)}
   .round-tag{text-align:center;font-weight:900;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;font-size:.8rem;margin-bottom:10px}
 </style>
 </head>
@@ -260,7 +252,8 @@ window.__mqttFallback=function(){
       <input id="join-name" type="text" maxlength="20" autocomplete="nickname" placeholder="Ej.: Marta">
       <button id="btn-join" class="btn btn-violet" type="button">Unirme a la sala</button>
     </div>
-    <p class="foot-note">Funciona entre móviles sin cuentas: los mensajes del juego viajan cifrados con el código de sala a través de servidores públicos de mensajería, y la página prueba varios a la vez hasta conectar. Hacen falta al menos 3 jugadores (con 4 o más es mucho mejor). El anfitrión debe mantener la página abierta en primer plano; para probar tú solo necesitas otro móvil, porque una ventana privada en el mismo teléfono deja al anfitrión en segundo plano.</p>
+    <p id="conn-diag" class="conn-diag hidden" aria-live="polite"></p>
+    <p class="foot-note">Funciona entre móviles sin cuentas: los mensajes del juego viajan cifrados con el código de sala a través de servidores públicos de mensajería, y la página prueba varios a la vez (incluido uno por el puerto web estándar, el 443) hasta conectar. Hacen falta al menos 3 jugadores (con 4 o más es mucho mejor). El anfitrión debe mantener la página abierta en primer plano; para probar tú solo necesitas otro móvil, porque una ventana privada en el mismo teléfono deja al anfitrión en segundo plano.</p>
   </section>
 
   <!-- ============ SALA DE ESPERA ============ -->
@@ -276,6 +269,7 @@ window.__mqttFallback=function(){
       <h3 class="section-title">Jugadores (<span id="player-count">0</span>)</h3>
       <ul class="players" id="lobby-players"></ul>
       <p class="muted center" id="lobby-waiting"></p>
+      <p id="lobby-diag" class="conn-diag hidden" aria-live="polite"></p>
     </div>
 
     <div class="card" id="settings-card">
@@ -590,7 +584,8 @@ var S = {
   seenMids:{}, roomKeyPromise:null, roomKeyCode:"",
   heartbeatTimer:null, lastHostSeen:0, hostDeadTimer:null,
   roomCreatedAt:0, lastRegenAt:0,
-  transportReady:false, createTimeout:null, transportGen:0
+  transportReady:false, createTimeout:null, transportGen:0,
+  diag:{}, mqttLibSource:"", mqttLibState:""
 };
 
 function $(id){ return document.getElementById(id); }
@@ -653,30 +648,107 @@ function fmtTime(ms){
    mensaje va cifrado con una clave derivada del código de sala: quien
    espíe el broker público solo ve texto cifrado. QoS 1 + id de mensaje
    con deduplicación en ambos lados. */
+/* Orden pensado para redes reales: primero el puerto web estandar (443),
+   que casi ninguna operadora ni wifi bloquea; despues los puertos clasicos
+   de cada broker. Eclipse va el ultimo: a 16/12/2026 su sandbox llevaba
+   semanas sin responder, pero se mantiene como reserva por si revive.
+   Todos se prueban EN PARALELO en ambos lados, asi que el orden solo
+   afecta a que se ve antes en el diagnostico. */
 var MQTT_BROKERS=[
-  "wss://broker.emqx.io:8084/mqtt",
-  "wss://mqtt.eclipseprojects.io:443/mqtt",
-  "wss://broker.hivemq.com:8884/mqtt",
-  "wss://test.mosquitto.org:8081/mqtt"
+  {name:"iotbhai:443",    url:"wss://mqtt.iotbhai.io:443"},
+  {name:"EMQX:8084",      url:"wss://broker.emqx.io:8084/mqtt"},
+  {name:"ConnectMQ:8084", url:"wss://broker.connectmq.com:8084/mqtt"},
+  {name:"HiveMQ:8884",    url:"wss://broker.hivemq.com:8884/mqtt"},
+  {name:"Mosquitto:8081", url:"wss://test.mosquitto.org:8081/mqtt"},
+  {name:"Eclipse:443",    url:"wss://mqtt.eclipseprojects.io:443/mqtt"}
 ];
 var MQTT_CDNS=[
   "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js",
   "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"
 ];
-function mqttLoaded(){ return typeof mqtt!=="undefined" && !!mqtt.connect; }
+function mqttLoaded(){
+  if(typeof mqtt==="undefined" || !mqtt) return false;
+  /* El bundle UMD expone connect en la raiz; si alguna version lo dejara
+     bajo .default, se normaliza para que el resto del codigo no cambie. */
+  if(!mqtt.connect && mqtt.default && mqtt.default.connect){
+    try{ window.mqtt=mqtt.default; }catch(e){}
+  }
+  return typeof mqtt!=="undefined" && !!mqtt.connect;
+}
+var mqttLoadWaiters=null;
 function ensureMqttLoaded(cb){
-  if(mqttLoaded()){ cb(true); return; }
+  if(mqttLoaded()){
+    if(!S.mqttLibState){ S.mqttLibState="✓"; S.mqttLibSource=S.mqttLibSource||"cache"; renderDiag(); }
+    cb(true); return;
+  }
+  if(mqttLoadWaiters){ mqttLoadWaiters.push(cb); return; }
+  mqttLoadWaiters=[cb];
+  S.mqttLibState="cargando…"; renderDiag();
   var i=0;
+  function finish(ok,source){
+    var waiters=mqttLoadWaiters; mqttLoadWaiters=null;
+    S.mqttLibState=ok?"✓":"✕";
+    if(source) S.mqttLibSource=source;
+    renderDiag();
+    waiters.forEach(function(w){ w(ok); });
+  }
   (function next(){
-    if(mqttLoaded()){ cb(true); return; }
-    if(i>=MQTT_CDNS.length){ cb(false); return; }
+    if(mqttLoaded()){ finish(true,S.mqttLibSource||"cache"); return; }
+    if(i>=MQTT_CDNS.length){ finish(false); return; }
+    var url=MQTT_CDNS[i++];
+    var host=url.split("/")[2]||url;
+    var settled=false;
     var sc=document.createElement("script");
-    sc.src=MQTT_CDNS[i++];
-    sc.onload=function(){ if(mqttLoaded()) cb(true); else next(); };
-    sc.onerror=next;
+    sc.src=url; sc.async=true;
+    /* Limite por CDN: un CDN que cuelga (tipico en redes moviles) no debe
+       parecer un fallo de los brokers ni bloquear la entrada a la sala. */
+    var timer=setTimeout(function(){
+      if(settled) return; settled=true;
+      try{ sc.remove(); }catch(e){}
+      next();
+    },7000);
+    sc.onload=function(){
+      if(settled) return;
+      /* Espera real a que el global este usable, no solo a que el
+         archivo haya llegado. */
+      var tries=0;
+      (function poll(){
+        if(mqttLoaded()){ settled=true; clearTimeout(timer); finish(true,host); return; }
+        if(++tries>20){ settled=true; clearTimeout(timer); next(); return; }
+        setTimeout(poll,100);
+      })();
+    };
+    sc.onerror=function(){
+      if(settled) return; settled=true; clearTimeout(timer); next();
+    };
     document.head.appendChild(sc);
   })();
+}
+/* ---- Diagnostico discreto de conexion (para depurar con el jugador) ---- */
+function diagReset(){ S.diag={}; renderDiag(); }
+function diagSet(brokerName,state){
+  if(!brokerName) return;
+  S.diag[brokerName]=state;
+  renderDiag();
+}
+function diagSummary(){
+  var parts=[];
+  if(S.mqttLibState)
+    parts.push("libreria "+(S.mqttLibSource||"MQTT.js")+" "+S.mqttLibState);
+  MQTT_BROKERS.forEach(function(b){
+    if(S.diag[b.name]) parts.push(b.name+" "+S.diag[b.name]);
+  });
+  return parts.join(" · ");
+}
+function renderDiag(){
+  var text=diagSummary();
+  ["conn-diag","lobby-diag"].forEach(function(id){
+    var el=$(id);
+    if(!el) return;
+    el.classList.toggle("hidden",!text);
+    el.innerHTML=text?("Conexión: <b>"+esc(text)+"</b>"):"";
+  });
 }
 function randId(n){
   var chars="abcdefghijklmnopqrstuvwxyz0123456789", out="";
@@ -766,7 +838,14 @@ function decryptEnvelope(env,code){
 function publishEnvelope(client,topic,from,msg,code){
   if(!client) return Promise.resolve();
   return encryptEnvelope(from,msg,code||S.code).then(function(payload){
-    try{ client.publish(topic,payload,{qos:1}); }catch(e){}
+    /* Ritmo maximo por cliente (~9/s): algun broker publico limita a
+       10 mensajes/s y una rafaga (reparto a muchos jugadores) podria
+       hacer que descartara mensajes o cortara la conexion. */
+    var now=Date.now();
+    var at=Math.max(now,(client.__nextPublishAt||0));
+    client.__nextPublishAt=at+110;
+    var send=function(){ try{ client.publish(topic,payload,{qos:1}); }catch(e){} };
+    if(at<=now) send(); else setTimeout(send,at-now);
   });
 }
 /* Canal con cola: los envíos salen en orden aunque el cifrado sea async. */
@@ -898,6 +977,7 @@ function leaveRoom(notify){
   S.conn=null; S.conns={}; S.hostSessions={};
   $("conn-banner").classList.remove("show");
   clearError();
+  diagReset();
   showScreen("home");
   /* Dar tiempo a que salga el aviso de cierre antes de cortar el relé. */
   if(sends.length){
@@ -1107,14 +1187,17 @@ function createRoom(name){
   S.players=[{id:"host",name:name,isHost:true,connected:true,score:0}];
   S.round=0;
   S.transportGen++;
+  diagReset();
   startHostMqtt();
   S.createTimeout=setTimeout(function(){
     if(S.role==="host" && !S.transportReady){
+      var summary=diagSummary();
       leaveRoom(false);
       btn.disabled=false; btn.textContent="Crear sala";
-      showError("No se ha podido crear la sala: ningún servidor de mensajería responde. Revisa tu conexión a internet e inténtalo de nuevo.");
+      showError("No se ha podido crear la sala: ningún servidor de mensajería ha respondido en 30 segundos. Revisa tu conexión a internet e inténtalo de nuevo."+
+        (summary?" Diagnóstico: "+summary+".":""));
     }
-  },20000);
+  },30000);
 }
 function hostTransportReady(){
   if(S.role!=="host" || S.transportReady) return;
@@ -1134,24 +1217,29 @@ function startHostMqtt(){
     if(gen!==S.transportGen || S.role!=="host") return;
     if(!ok){
       if(S.createTimeout){ clearTimeout(S.createTimeout); S.createTimeout=null; }
+      var summary=diagSummary();
       leaveRoom(false);
       var btn=$("btn-create");
       btn.disabled=false; btn.textContent="Crear sala";
-      showError("No se ha podido cargar el sistema de conexión. Revisa tu conexión a internet e inténtalo de nuevo.");
+      showError("No se ha podido cargar la librería de conexión (MQTT.js) desde ningún CDN, así que ni siquiera se ha podido intentar conectar con los servidores. Revisa tu conexión a internet e inténtalo de nuevo."+
+        (summary?" Diagnóstico: "+summary+".":""));
       return;
     }
-    MQTT_BROKERS.forEach(function(url){
-      var client;
+    MQTT_BROKERS.forEach(function(broker){
+      var url=broker.url, client;
+      diagSet(broker.name,"…");
       try{
         client=mqtt.connect(url,{
           clientId:"imp-h-"+S.hostInstanceId+"-"+randId(4),
-          clean:true,connectTimeout:8000,reconnectPeriod:3000,keepalive:30,
+          protocolVersion:4,clean:true,connectTimeout:15000,
+          reconnectPeriod:3000,keepalive:30,
           will:{topic:topicPresence(code),qos:1,retain:true,
                 payload:JSON.stringify({v:2,kind:"presence",alive:false,
                   ts:0,host:S.hostInstanceId,code:code})}
         });
-      }catch(e){ return; }
+      }catch(e){ diagSet(broker.name,"✕"); return; }
       client.__broker=url;
+      client.__brokerName=broker.name;
       client.__roomCode=code;
       client.__hostInstanceId=S.hostInstanceId;
       client.__everReady=false;
@@ -1159,27 +1247,47 @@ function startHostMqtt(){
       clients.push(client);
       client.on("connect",function(){
         if(S.mqttClients!==clients) return;
+        diagSet(broker.name,"✓");
         if(client.__everReady){
           /* Reconexión: volver a escuchar y anunciar que la sala vive. */
           client.subscribe([topicPresence(code),topicHost(code)],{qos:1},
-            function(err){ if(!err) publishPresence(client,true); });
+            function(){ publishPresence(client,true); });
           return;
         }
         /* Primera conexión: primero mirar si ya hay otra sala viva con
            este código en este broker (presencia retained) antes de
-           aceptar jugadores. */
-        client.subscribe(topicPresence(code),{qos:1},function(err){
-          if(err || S.mqttClients!==clients) return;
+           aceptar jugadores. Si el callback de subscribe no llega o
+           da error, se sigue adelante igualmente: quedarse esperando
+           dejaba la sala sin crear aunque el broker respondiera. */
+        var advanced=false;
+        var advance=function(){
+          if(advanced || S.mqttClients!==clients || client.__conflict) return;
+          advanced=true;
           setTimeout(function(){
             if(S.mqttClients!==clients || client.__conflict) return;
-            client.subscribe(topicHost(code),{qos:1},function(err2){
-              if(err2 || S.mqttClients!==clients) return;
+            var done=false;
+            var ready=function(){
+              if(done || S.mqttClients!==clients || client.__conflict) return;
+              done=true;
               client.__everReady=true;
               publishPresence(client,true);
               hostTransportReady();
-            });
+            };
+            client.subscribe(topicHost(code),{qos:1},ready);
+            setTimeout(ready,4000);
           },900);
-        });
+        };
+        client.subscribe(topicPresence(code),{qos:1},advance);
+        setTimeout(advance,4000);
+      });
+      client.on("error",function(){
+        if(S.mqttClients!==clients) return;
+        diagSet(broker.name,client.__everReady?"↻":"✕");
+      });
+      client.on("close",function(){
+        if(S.mqttClients!==clients || client.__conflict) return;
+        if(!client.connected)
+          diagSet(broker.name,client.__everReady?"↻":"✕");
       });
       client.on("message",function(topic,payload){
         if(S.mqttClients!==clients) return;
@@ -1189,7 +1297,6 @@ function startHostMqtt(){
           return hostIncoming(client,payload);
         }).catch(function(){});
       });
-      client.on("error",function(){});
     });
   });
 }
@@ -1219,6 +1326,7 @@ function hostPresenceMessage(client,payload){
        este broker (sin publicar presencia muerta: pisaría la otra sala). */
     var idx=S.mqttClients.indexOf(client);
     if(idx>=0) S.mqttClients.splice(idx,1);
+    diagSet(client.__brokerName,"✕ (otra sala)");
     try{ client.end(); }catch(e){}
   }
 }
@@ -1535,6 +1643,7 @@ function joinRoom(code,name,isReconnect){
     S.guestKey=randId(12); S.guestKeyCode=code;
   }
   S.seenMids={};
+  diagReset();
   if(S.roomKeyCode!==code){ S.roomKeyCode=""; S.roomKeyPromise=null; }
   var btn=$("btn-join");
   if(!isReconnect){ btn.disabled=true; btn.textContent="Conectando con la sala…"; }
@@ -1572,12 +1681,17 @@ function startJoin(code,name,isReconnect,btn){
       publishEnvelope(client,topicHost(code),guestKey,
         {type:"join",name:name},code);
   }
-  function attachClient(client){
+  function attachClient(client,broker){
     client.__inQueue=Promise.resolve();
+    client.__brokerName=broker.name;
     client.on("connect",function(){
+      if((!settled || client===winner) &&
+         String(S.diag[broker.name]||"").indexOf("en uso")<0)
+        diagSet(broker.name,"✓");
       client.subscribe([topicGuest(code,guestKey),topicPresence(code)],
-        {qos:1},function(err){
-          if(err) return;
+        {qos:1},function(){
+          /* Aunque subscribe falle o tarde, el join se publica igual y
+             se reenvia cada 2 s hasta recibir el welcome. */
           if(!settled){ publishJoin(client); return; }
           if(client===winner){
             /* Reconexión automática del broker ganador: rejoin
@@ -1595,6 +1709,8 @@ function startJoin(code,name,isReconnect,btn){
       }).catch(function(){});
     });
     client.on("close",function(){
+      if(!settled) diagSet(broker.name,"✕");
+      else if(client===winner && !client.connected) diagSet(broker.name,"↻");
       if(settled && client===winner && S.welcomed && S.phase!=="home"){
         setTimeout(function(){
           if(!client.connected && S.mqttClient===client){
@@ -1605,7 +1721,10 @@ function startJoin(code,name,isReconnect,btn){
         },8000);
       }
     });
-    client.on("error",function(){});
+    client.on("error",function(){
+      if(!settled) diagSet(broker.name,"✕");
+      else if(client===winner) diagSet(broker.name,"↻");
+    });
   }
   function guestIncoming(client,payload){
     var env;
@@ -1618,6 +1737,7 @@ function startJoin(code,name,isReconnect,btn){
       S.lastHostSeen=Date.now();
       if(!settled && msg.type==="welcome"){
         settled=true; winner=client;
+        diagSet(client.__brokerName,"✓ (en uso)");
         clearTimers(); closeOthers(client);
         S.mqttClient=client;
         S.conn=makeGuestConn(client,code,guestKey);
@@ -1639,23 +1759,26 @@ function startJoin(code,name,isReconnect,btn){
   ensureMqttLoaded(function(ok){
     if(settled) return;
     if(!ok){
-      fail("No se ha podido cargar el sistema de conexión. Revisa tu conexión a internet e inténtalo de nuevo.");
+      fail("No se ha podido cargar la librería de conexión (MQTT.js) desde ningún CDN, así que ni siquiera se ha podido intentar conectar con la sala "+code+". Revisa tu conexión a internet e inténtalo de nuevo."+
+        (diagSummary()?" Diagnóstico: "+diagSummary()+".":""));
       return;
     }
-    MQTT_BROKERS.forEach(function(url){
-      var client;
+    MQTT_BROKERS.forEach(function(broker){
+      var url=broker.url, client;
+      diagSet(broker.name,"…");
       try{
         client=mqtt.connect(url,{
           clientId:"imp-g-"+guestKey+"-"+randId(4),
-          clean:true,connectTimeout:8000,reconnectPeriod:2500,keepalive:30,
+          protocolVersion:4,clean:true,connectTimeout:15000,
+          reconnectPeriod:2500,keepalive:30,
           will:{topic:topicHost(code),qos:1,retain:false,
                 payload:JSON.stringify({v:2,mid:msgId(),from:guestKey,
                   msg:{type:"bye"}})}
         });
-      }catch(e){ return; }
+      }catch(e){ diagSet(broker.name,"✕"); return; }
       client.__broker=url;
       clients.push(client);
-      attachClient(client);
+      attachClient(client,broker);
     });
     if(clients.length===0){
       fail("No se ha podido conectar con la sala "+code+". Revisa tu conexión a internet e inténtalo de nuevo.");
@@ -1665,15 +1788,16 @@ function startJoin(code,name,isReconnect,btn){
        está conectándose a ese broker, el siguiente intento entra. */
     joinTimer=setInterval(function(){
       if(!settled) clients.forEach(publishJoin);
-    },2500);
+    },2000);
     if(!isReconnect){
       slowTimer=setTimeout(function(){
         if(!settled) btn.textContent="Sigue intentando conectar…";
       },7000);
     }
     trialTimer=setTimeout(function(){
-      fail("No se ha podido conectar con la sala "+code+". Comprueba el código, que el anfitrión tenga la página abierta y en primer plano en su móvil (sin cambiar de app) y tu conexión a internet. Si estás probando tú solo desde una ventana privada del mismo móvil, el anfitrión queda en segundo plano y no puede aceptar la entrada: prueba desde otro móvil u ordenador.");
-    },15000);
+      fail("No se ha podido conectar con la sala "+code+" por ninguna vía en 30 segundos. Comprueba el código, que el anfitrión tenga la página abierta y en primer plano en su móvil (sin cambiar de app) y tu conexión a internet. Si estás probando tú solo desde una ventana privada del mismo móvil, el anfitrión queda en segundo plano y no puede aceptar la entrada: prueba desde otro móvil u ordenador."+
+        (diagSummary()?" Diagnóstico: "+diagSummary()+".":""));
+    },30000);
   });
 }
 function guestPresence(payload){
@@ -2026,6 +2150,9 @@ function bindPeek(btnId){
 }
 function init(){
   S.customCategories=loadCustomCategories();
+  /* Precargar MQTT.js en segundo plano para que crear/unirse sea
+     inmediato; si todos los CDN fallan, el error se dira al intentarlo. */
+  ensureMqttLoaded(function(){});
   rebuildCategorySelect("aleatoria");
   bindPeek("peek-debate");
   bindPeek("peek-vote");
