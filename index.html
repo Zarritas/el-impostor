@@ -1,0 +1,2054 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>El impostor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<script>
+window.__peerFallback=function(){
+  var urls=["https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"];
+  (function next(i){
+    if(typeof Peer!=="undefined"||i>=urls.length)return;
+    var sc=document.createElement("script");sc.src=urls[i];
+    sc.onerror=function(){next(i+1);};
+    document.head.appendChild(sc);
+  })(0);
+};
+</script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="window.__peerFallback()"></script>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#e9ebff; --bg2:#dfe4ff; --surface:#ffffff; --surface2:#f3f4ff;
+    --ink:#211d4d; --muted:#5b5685; --line:#211d4d;
+    --coral:#ff5a5f; --coral-ink:#ffffff; --yellow:#ffc53d; --teal:#00b8a9;
+    --violet:#6c5ce7; --violet-ink:#ffffff; --good:#0a9d6e; --bad:#e63950;
+    --shadow:0 6px 0 rgba(33,29,77,.9); --shadow-sm:0 3px 0 rgba(33,29,77,.9);
+    --radius:22px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14122e; --bg2:#1b1840; --surface:#221e4a; --surface2:#2a2560;
+      --ink:#f2f0ff; --muted:#b9b4e6; --line:#0b0920;
+      --shadow:0 6px 0 rgba(0,0,0,.65); --shadow-sm:0 3px 0 rgba(0,0,0,.65);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; font-family:"Nunito",system-ui,sans-serif; color:var(--ink);
+    background:
+      radial-gradient(circle at 12% -5%, rgba(255,197,61,.45), transparent 42%),
+      radial-gradient(circle at 95% 8%, rgba(255,90,95,.35), transparent 40%),
+      radial-gradient(circle at 50% 115%, rgba(0,184,169,.30), transparent 45%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+    min-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:600px;margin:0 auto;padding:20px 16px 40px}
+  @media (min-width:900px){ .wrap{max-width:680px;padding-top:36px} }
+
+  h1,h2,h3{font-family:"Baloo 2","Nunito",sans-serif;line-height:1.05;margin:0}
+  .hero{text-align:center;margin:6px 0 18px}
+  .mask{width:118px;height:auto;margin:0 auto 4px;display:block;filter:drop-shadow(0 6px 0 rgba(33,29,77,.25))}
+  .hero h1{font-size:clamp(2.1rem,9vw,3.2rem);font-weight:800;letter-spacing:.01em}
+  .hero h1 .hl{color:var(--coral)}
+  .hero p{margin:8px auto 0;max-width:42ch;color:var(--muted);font-weight:700;font-size:1.02rem}
+
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 18px}
+  .step{background:var(--surface);border:2.5px solid var(--line);border-radius:18px;padding:12px 10px;text-align:center;box-shadow:var(--shadow-sm)}
+  .step .n{width:30px;height:30px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;font-family:"Baloo 2";font-weight:800;color:#211d4d;border:2.5px solid var(--line)}
+  .step:nth-child(1) .n{background:var(--yellow)} .step:nth-child(2) .n{background:var(--teal);color:#fff} .step:nth-child(3) .n{background:var(--coral);color:#fff}
+  .step p{margin:0;font-size:.86rem;font-weight:800;line-height:1.3}
+  @media (max-width:420px){ .step p{font-size:.78rem} }
+
+  .card{background:var(--surface);border:3px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+  .card h2{font-size:1.45rem;margin-bottom:4px}
+  .card .sub{color:var(--muted);font-weight:700;margin:0 0 14px;font-size:.95rem}
+  label{display:block;font-weight:900;font-size:.85rem;margin:12px 0 6px}
+  input[type="text"],select,textarea{
+    width:100%;min-height:56px;border:2.5px solid var(--line);border-radius:14px;
+    background:var(--surface2);color:var(--ink);font:inherit;font-weight:800;font-size:1.05rem;
+    padding:12px 14px;outline:none;
+  }
+  textarea{min-height:150px;resize:vertical;line-height:1.5;font-weight:700}
+  input[type="text"]:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px var(--yellow)}
+  .custom-row{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px}
+  .custom-row .btn{margin-top:0;min-height:52px;font-size:1rem;padding:10px 16px}
+  @media (max-width:420px){ .custom-row{grid-template-columns:1fr} }
+  .custom-hint{color:var(--muted);font-weight:700;font-size:.88rem;margin:8px 0 0;line-height:1.45}
+  .modal-backdrop{position:fixed;inset:0;z-index:50;background:rgba(20,16,54,.62);display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  @media (min-width:640px){ .modal-backdrop{align-items:center} }
+  .modal{background:var(--surface);border:3px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;padding:20px}
+  .modal h2{font-size:1.5rem;margin-bottom:4px}
+  .modal .sub{color:var(--muted);font-weight:700;margin:0 0 8px}
+  .custom-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+  .custom-list li{display:flex;align-items:center;gap:10px;background:var(--surface2);border:2.5px solid var(--line);border-radius:16px;padding:10px 12px 10px 16px}
+  .custom-list .who{flex:1;min-width:0}
+  .custom-list .nm{font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .custom-list .ct{color:var(--muted);font-weight:800;font-size:.85rem}
+  .custom-list .btn{width:auto;margin-top:0;min-height:46px;padding:8px 16px;font-size:.95rem}
+  .form-error{display:none;background:#ffe3e6;color:#8f1226;border:2.5px solid #8f1226;border-radius:12px;padding:10px 12px;font-weight:800;margin-top:14px}
+  @media (prefers-color-scheme: dark){ .form-error{background:#4a1220;color:#ffc9d1;border-color:#ff8fa0} }
+  .form-error.show{display:block}
+  .word-count{font-weight:900;margin:8px 0 0}
+  .word-count.ok{color:var(--good)} .word-count.low{color:var(--bad)}
+  #join-code{text-transform:uppercase;letter-spacing:.35em;text-align:center;font-size:1.5rem;font-family:"Baloo 2"}
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:60px;
+    border:3px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);
+    font-family:"Baloo 2";font-weight:800;font-size:1.15rem;cursor:pointer;
+    padding:12px 16px;margin-top:16px;transition:transform .06s,box-shadow .06s;color:var(--ink);background:var(--surface);
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  }
+  .btn:active{transform:translateY(3px);box-shadow:0 0 0 rgba(0,0,0,0)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .btn-coral{background:var(--coral);color:var(--coral-ink)}
+  .btn-violet{background:var(--violet);color:var(--violet-ink)}
+  .btn-yellow{background:var(--yellow);color:#211d4d}
+  .btn-teal{background:var(--teal);color:#fff}
+  .btn-ghost{box-shadow:none;border-width:2.5px;background:transparent;min-height:52px;font-size:1rem}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .btn-row .btn{margin-top:16px}
+  @media (max-width:420px){ .btn-row{grid-template-columns:1fr} .btn-row .btn{margin-top:10px} }
+
+  .error{display:none;position:sticky;top:10px;z-index:20;background:#ffe3e6;color:#8f1226;border:2.5px solid #8f1226;border-radius:14px;padding:12px 14px;font-weight:800;margin-bottom:16px}
+  @media (prefers-color-scheme: dark){ .error{background:#4a1220;color:#ffc9d1;border-color:#ff8fa0} }
+  .error.show{display:block}
+  .error.info{background:#d9f6ef;color:#065f52;border-color:#065f52}
+  @media (prefers-color-scheme: dark){ .error.info{background:#0b3d35;color:#a7f3e4;border-color:#2dd4bf} }
+  .banner{display:none;position:sticky;top:10px;z-index:20;background:var(--yellow);color:#211d4d;border:3px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);padding:12px 14px;font-weight:900;margin-bottom:16px;text-align:center}
+  .banner.show{display:block}
+  .banner .btn{margin-top:10px;min-height:50px;background:#fff}
+
+  .code-box{text-align:center;background:var(--surface2);border:2.5px dashed var(--muted);border-radius:18px;padding:14px 10px 16px;margin-bottom:6px}
+  .code-box .lbl{font-weight:900;color:var(--muted);font-size:.82rem;letter-spacing:.12em;text-transform:uppercase}
+  .code-box .code{font-family:"Baloo 2";font-weight:800;font-size:3rem;letter-spacing:.28em;margin:2px 0 0 .28em;line-height:1.1}
+  .code-box .hint{color:var(--muted);font-weight:700;font-size:.9rem;margin:4px 0 0}
+  .code-box .btn{width:auto;margin:12px auto 0;min-height:48px;padding:8px 22px;font-size:1rem}
+
+  .players{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+  .players li{display:flex;align-items:center;gap:12px;background:var(--surface2);border:2.5px solid var(--line);border-radius:16px;padding:10px 14px;font-weight:900}
+  .avatar{width:40px;height:40px;flex:0 0 40px;border-radius:50%;border:2.5px solid var(--line);display:grid;place-items:center;font-family:"Baloo 2";font-weight:800;color:#211d4d}
+  .players .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tag{font-size:.72rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;border:2px solid var(--line);border-radius:999px;padding:3px 9px;background:var(--yellow);color:#211d4d;white-space:nowrap}
+  .tag.off{background:transparent;color:var(--muted);border-color:var(--muted)}
+  .tag.me{background:var(--teal);color:#fff}
+  .score-pill{font-family:"Baloo 2";font-weight:800;background:var(--surface);border:2.5px solid var(--line);border-radius:999px;padding:2px 12px;white-space:nowrap}
+  li.disconnected{opacity:.5}
+
+  .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  @media (max-width:480px){ .settings-grid{grid-template-columns:1fr} }
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;background:var(--surface2);border:2.5px solid var(--line);border-radius:14px;padding:12px 14px}
+  .toggle-row .t{font-weight:900}
+  .toggle-row .d{color:var(--muted);font-weight:700;font-size:.85rem}
+  .switch{position:relative;width:62px;height:38px;flex:0 0 62px}
+  .switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .switch .track{position:absolute;inset:0;background:var(--surface);border:2.5px solid var(--line);border-radius:999px;transition:background .15s;pointer-events:none}
+  .switch .track::after{content:"";position:absolute;top:3px;left:4px;width:26px;height:26px;border-radius:50%;background:var(--muted);border:2.5px solid var(--line);transition:left .15s,background .15s}
+  .switch input:checked + .track{background:var(--teal)}
+  .switch input:checked + .track::after{left:26px;background:#fff}
+  .switch input:focus-visible + .track{box-shadow:0 0 0 3px var(--yellow)}
+  .summary{color:var(--muted);font-weight:800;line-height:1.55}
+  .summary b{color:var(--ink)}
+
+  .secret-card{
+    border:3px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+    background:linear-gradient(150deg,var(--violet),#4a3ec9);color:#fff;
+    text-align:center;padding:30px 18px;cursor:pointer;user-select:none;-webkit-user-select:none;
+    min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation;width:100%;font:inherit;
+  }
+  .secret-card.impostor{background:linear-gradient(150deg,var(--coral),#c2183a)}
+  .secret-card .eye{width:54px;height:54px}
+  .secret-card .big{font-family:"Baloo 2";font-weight:800;font-size:clamp(1.7rem,8vw,2.5rem);line-height:1.1;overflow-wrap:anywhere}
+  .secret-card .small{font-weight:800;opacity:.92}
+  .secret-card .cat{font-weight:900;letter-spacing:.1em;text-transform:uppercase;font-size:.8rem;opacity:.9}
+  .peek{margin-top:14px}
+  .peek .btn{min-height:52px;font-size:1rem}
+
+  .turns{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;counter-reset:turn}
+  .turns li{display:flex;align-items:center;gap:12px;border:2.5px solid var(--line);border-radius:14px;padding:10px 14px;font-weight:900;background:var(--surface2)}
+  .turns li .num{width:32px;height:32px;flex:0 0 32px;border-radius:50%;border:2.5px solid var(--line);background:var(--surface);display:grid;place-items:center;font-family:"Baloo 2";font-weight:800}
+  .turns li.current{background:var(--yellow);color:#211d4d}
+  .turns li.done{opacity:.45}
+  .turns li.done .who{text-decoration:line-through}
+  .turns .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .timer{font-family:"Baloo 2";font-weight:800;font-size:clamp(3.4rem,18vw,5rem);text-align:center;line-height:1;margin:10px 0}
+  .timer.low{color:var(--bad)}
+  .center{text-align:center}
+  .muted{color:var(--muted);font-weight:700}
+  .waiting{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:900;color:var(--muted);padding:14px 0 4px;text-align:center}
+  .dots span{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--coral);margin:0 2px;animation:bounce 1s infinite}
+  .dots span:nth-child(2){animation-delay:.15s;background:var(--yellow)}
+  .dots span:nth-child(3){animation-delay:.3s;background:var(--teal)}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  @media (prefers-reduced-motion:reduce){ .dots span{animation:none} }
+
+  .vote-grid{display:grid;gap:10px;margin-top:12px}
+  .vote-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;text-align:left;background:var(--surface2);border:3px solid var(--line);border-radius:16px;padding:10px 14px;font:inherit;font-weight:900;font-size:1.05rem;color:var(--ink);cursor:pointer;box-shadow:var(--shadow-sm);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .vote-opt.selected{background:var(--coral);color:#fff}
+  .vote-opt .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .reveal-word{text-align:center;padding:8px 0 2px}
+  .reveal-word .lbl{font-weight:900;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-size:.8rem}
+  .reveal-word .word{font-family:"Baloo 2";font-weight:800;font-size:clamp(2.2rem,11vw,3.4rem);line-height:1.1;overflow-wrap:anywhere}
+  .outcome{text-align:center;font-size:clamp(1.5rem,7vw,2.1rem);margin-bottom:6px}
+  .outcome.good{color:var(--good)} .outcome.bad{color:var(--bad)}
+  .breakdown{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+  .breakdown li{display:flex;justify-content:space-between;gap:12px;background:var(--surface2);border:2.5px solid var(--line);border-radius:14px;padding:10px 14px;font-weight:800}
+  .breakdown .pts{font-family:"Baloo 2";font-weight:800;white-space:nowrap}
+  .section-title{font-size:1.2rem;margin:20px 0 2px}
+  .hidden{display:none !important}
+  .foot-note{text-align:center;color:var(--muted);font-weight:700;font-size:.88rem;margin-top:22px}
+  .round-tag{text-align:center;font-weight:900;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;font-size:.8rem;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="conn-banner" class="banner" role="alert">
+    <span id="conn-banner-text">Se ha perdido la conexión con la sala.</span>
+    <button id="btn-reconnect" class="btn" type="button">Reconectar</button>
+  </div>
+  <div id="error-box" class="error" role="alert"></div>
+
+  <!-- ============ INICIO ============ -->
+  <section id="screen-home">
+    <div class="hero">
+      <svg class="mask" viewBox="0 0 160 110" role="img" aria-label="Máscara del impostor">
+        <path d="M14 22 Q80 -6 146 22 Q150 66 118 92 Q80 112 42 92 Q10 66 14 22 Z" fill="#ff5a5f" stroke="#211d4d" stroke-width="5" stroke-linejoin="round"/>
+        <ellipse cx="52" cy="48" rx="17" ry="11" fill="#fff" stroke="#211d4d" stroke-width="4"/>
+        <ellipse cx="108" cy="48" rx="17" ry="11" fill="#fff" stroke="#211d4d" stroke-width="4"/>
+        <circle cx="57" cy="48" r="5" fill="#211d4d"/>
+        <circle cx="103" cy="48" r="5" fill="#211d4d"/>
+        <path d="M58 80 Q80 68 102 80" fill="none" stroke="#211d4d" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+      <h1>¿Quién es el <span class="hl">impostor</span>?</h1>
+      <p>Todos reciben la misma palabra secreta menos uno. Dad pistas, debatid y votad para desenmascararlo… antes de que la adivine.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step"><div class="n">1</div><p>Crea una sala y dicta el código</p></div>
+      <div class="step"><div class="n">2</div><p>Cada uno entra desde su móvil</p></div>
+      <div class="step"><div class="n">3</div><p>Pistas, debate y votación</p></div>
+    </div>
+
+    <div class="card">
+      <h2>Crear una sala</h2>
+      <p class="sub">Serás el anfitrión: eliges categoría y llevas el ritmo de la partida.</p>
+      <label for="host-name">Tu nombre</label>
+      <input id="host-name" type="text" maxlength="20" autocomplete="nickname" placeholder="Ej.: Jesús">
+      <button id="btn-create" class="btn btn-coral" type="button">Crear sala</button>
+      <button id="btn-my-categories" class="btn btn-ghost" type="button">★ Mis categorías personalizadas</button>
+      <p class="custom-hint center">Crea las tuyas con tus palabras (tu pueblo, tu grupo, vuestras bromas…) y quedan guardadas en tu móvil para futuras partidas.</p>
+    </div>
+
+    <div class="card">
+      <h2>Unirse a una sala</h2>
+      <p class="sub">Pide el código de 5 letras a quien haya creado la sala.</p>
+      <label for="join-code">Código de sala</label>
+      <input id="join-code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE">
+      <label for="join-name">Tu nombre</label>
+      <input id="join-name" type="text" maxlength="20" autocomplete="nickname" placeholder="Ej.: Marta">
+      <button id="btn-join" class="btn btn-violet" type="button">Unirme a la sala</button>
+    </div>
+    <p class="foot-note">Funciona entre móviles sin cuentas: los teléfonos se conectan directamente entre sí, y si un servidor de conexión falla, la página reintenta y prueba otra vía automáticamente. Hacen falta al menos 3 jugadores (con 4 o más es mucho mejor). El anfitrión debe mantener la página abierta en primer plano; para probar tú solo necesitas otro móvil, porque una ventana privada en el mismo teléfono deja al anfitrión en segundo plano.</p>
+  </section>
+
+  <!-- ============ SALA DE ESPERA ============ -->
+  <section id="screen-lobby" class="hidden">
+    <div class="card">
+      <div class="code-box">
+        <div class="lbl">Código de sala</div>
+        <div class="code" id="lobby-code">·····</div>
+        <p class="hint">Díselo a tus amigos para que se unan desde su móvil.<br><b>Mantén esta página abierta y en primer plano</b> mientras jugáis: si cambias de app, la sala deja de aceptar jugadores.</p>
+        <button id="btn-copy-code" class="btn btn-yellow" type="button">Copiar código</button>
+      </div>
+
+      <h3 class="section-title">Jugadores (<span id="player-count">0</span>)</h3>
+      <ul class="players" id="lobby-players"></ul>
+      <p class="muted center" id="lobby-waiting"></p>
+    </div>
+
+    <div class="card" id="settings-card">
+      <h2>La ronda</h2>
+      <div id="settings-host">
+        <div class="settings-grid">
+          <div>
+            <label for="set-category">Categoría</label>
+            <select id="set-category"></select>
+          </div>
+          <div>
+            <label for="set-impostors">Impostores</label>
+            <select id="set-impostors">
+              <option value="1">1 impostor</option>
+              <option value="2">2 impostores (7+ jugadores)</option>
+            </select>
+          </div>
+          <div>
+            <label for="set-debate">Tiempo de debate</label>
+            <select id="set-debate">
+              <option value="60">1 minuto</option>
+              <option value="120" selected>2 minutos</option>
+              <option value="180">3 minutos</option>
+              <option value="300">5 minutos</option>
+            </select>
+          </div>
+        </div>
+        <div class="custom-row">
+          <button id="btn-new-category" class="btn btn-yellow" type="button">★ Nueva categoría personalizada</button>
+          <button id="btn-edit-category" class="btn hidden" type="button">Editar la elegida</button>
+        </div>
+        <p class="custom-hint" id="custom-status">Tus palabras personalizadas solo las ves tú: a cada jugador le llega únicamente su palabra, y al impostor solo el nombre de la categoría si la pista está activada.</p>
+        <div class="toggle-row">
+          <div>
+            <div class="t">Pista para el impostor</div>
+            <div class="d">El impostor sabrá la categoría de la palabra.</div>
+          </div>
+          <label class="switch" aria-label="Pista de categoría para el impostor">
+            <input type="checkbox" id="set-hint" checked>
+            <span class="track"></span>
+          </label>
+        </div>
+        <button id="btn-start" class="btn btn-coral" type="button">Empezar la ronda</button>
+        <p class="muted center" id="start-hint"></p>
+        <button id="btn-reset-scores" class="btn btn-ghost hidden" type="button">Reiniciar el marcador</button>
+      </div>
+      <div id="settings-guest" class="hidden">
+        <p class="summary" id="settings-summary"></p>
+        <div class="waiting"><span class="dots"><span></span><span></span><span></span></span> Esperando a que el anfitrión empiece…</div>
+      </div>
+    </div>
+
+    <button id="btn-leave-lobby" class="btn btn-ghost" type="button">Salir de la sala</button>
+  </section>
+
+  <!-- ============ SECRETO + TURNOS ============ -->
+  <section id="screen-secret" class="hidden">
+    <p class="round-tag" id="secret-round-tag">Ronda 1 · Tu secreto</p>
+    <button class="secret-card" id="secret-card" type="button" aria-live="polite"></button>
+    <p class="muted center" style="margin-top:12px">Que nadie vea tu pantalla. Toca la tarjeta para mostrar u ocultar tu secreto.</p>
+
+    <div class="card" style="margin-top:18px">
+      <h2>Turnos de pista</h2>
+      <p class="sub">Por turnos y en voz alta, cada uno dice <b>una pista</b> sobre la palabra, sin decirla. El impostor tendrá que improvisar.</p>
+      <ol class="turns" id="turn-list"></ol>
+      <div id="secret-host-controls" class="hidden">
+        <button id="btn-next-turn" class="btn btn-yellow" type="button">Siguiente turno</button>
+        <button id="btn-to-debate" class="btn btn-coral" type="button">Todos han dado su pista: a debatir</button>
+      </div>
+      <div class="waiting" id="secret-waiting"><span class="dots"><span></span><span></span><span></span></span> El anfitrión marca los turnos…</div>
+    </div>
+  </section>
+
+  <!-- ============ DEBATE ============ -->
+  <section id="screen-debate" class="hidden">
+    <p class="round-tag" id="debate-round-tag">Ronda 1 · Debate</p>
+    <div class="card">
+      <h2 class="center">¡A debatir!</h2>
+      <p class="sub center">¿Quién ha dado la pista más sospechosa? Preguntaos, acusaos y defendeos.</p>
+      <div class="timer" id="debate-timer">2:00</div>
+      <div class="peek">
+        <button class="btn btn-ghost" id="peek-debate" type="button">Mantén pulsado para ver tu secreto</button>
+      </div>
+      <div id="debate-host-controls" class="hidden">
+        <button id="btn-to-vote" class="btn btn-coral" type="button">Pasar a votar</button>
+      </div>
+      <div class="waiting" id="debate-waiting"><span class="dots"><span></span><span></span><span></span></span> Cuando acabe el tiempo, a votar.</div>
+    </div>
+  </section>
+
+  <!-- ============ VOTACIÓN ============ -->
+  <section id="screen-vote" class="hidden">
+    <p class="round-tag" id="vote-round-tag">Ronda 1 · Votación</p>
+    <div class="card">
+      <h2>¿Quién es el impostor?</h2>
+      <p class="sub">Vota en secreto desde tu móvil. Puedes cambiar tu voto hasta que se cierre la votación.</p>
+      <div class="vote-grid" id="vote-options"></div>
+      <button id="btn-vote" class="btn btn-coral" type="button" disabled>Votar</button>
+      <p class="muted center" id="vote-status"></p>
+      <div class="peek">
+        <button class="btn btn-ghost" id="peek-vote" type="button">Mantén pulsado para ver tu secreto</button>
+      </div>
+      <div id="vote-host-controls" class="hidden">
+        <button id="btn-close-vote" class="btn btn-ghost" type="button">Cerrar la votación ahora</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ INTENTO DEL IMPOSTOR ============ -->
+  <section id="screen-guess" class="hidden">
+    <p class="round-tag" id="guess-round-tag">Ronda 1 · Última oportunidad</p>
+    <div class="card">
+      <h2 class="center" id="guess-title">¡Impostor descubierto!</h2>
+      <p class="sub center" id="guess-sub"></p>
+      <div class="timer" id="guess-timer">0:45</div>
+      <div id="guess-form" class="hidden">
+        <label for="guess-input">¿Cuál era la palabra secreta?</label>
+        <input id="guess-input" type="text" maxlength="40" autocomplete="off" placeholder="Escribe tu respuesta">
+        <button id="btn-guess" class="btn btn-coral" type="button">Adivinar</button>
+      </div>
+      <div class="waiting" id="guess-waiting"><span class="dots"><span></span><span></span><span></span></span> <span id="guess-waiting-text"></span></div>
+      <div id="guess-host-controls" class="hidden">
+        <button id="btn-skip-guess" class="btn btn-ghost" type="button">Dar el intento por fallido</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTADO ============ -->
+  <section id="screen-result" class="hidden">
+    <p class="round-tag" id="result-round-tag">Ronda 1 · Resultado</p>
+    <div class="card">
+      <h2 class="outcome" id="result-outcome"></h2>
+      <p class="sub center" id="result-detail"></p>
+      <div class="reveal-word">
+        <div class="lbl">La palabra era</div>
+        <div class="word" id="result-word"></div>
+        <div class="muted" id="result-category"></div>
+      </div>
+      <h3 class="section-title">Los votos</h3>
+      <ul class="breakdown" id="result-votes"></ul>
+      <h3 class="section-title">Puntos de la ronda</h3>
+      <ul class="breakdown" id="result-points"></ul>
+      <h3 class="section-title">Marcador</h3>
+      <ul class="players" id="result-scores"></ul>
+      <div id="result-host-controls" class="hidden">
+        <button id="btn-new-round" class="btn btn-coral" type="button">Nueva ronda</button>
+      </div>
+      <div class="waiting" id="result-waiting"><span class="dots"><span></span><span></span><span></span></span> El anfitrión preparará la siguiente ronda…</div>
+    </div>
+    <button id="btn-leave-result" class="btn btn-ghost" type="button">Salir de la sala</button>
+  </section>
+
+</div>
+
+<!-- ============ CATEGORÍA PERSONALIZADA ============ -->
+<div id="custom-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="custom-modal-title">
+  <div class="modal">
+    <div id="custom-list-view">
+      <h2 id="custom-modal-title">★ Mis categorías</h2>
+      <p class="sub">Guardadas en este móvil. Elige una al crear la ronda, edítala o crea otra nueva.</p>
+      <ul class="custom-list" id="custom-list"></ul>
+      <p class="custom-hint" id="custom-list-empty">Todavía no tienes ninguna. Crea la primera con las palabras que quieras.</p>
+      <button id="btn-custom-create" class="btn btn-coral" type="button">＋ Crear categoría nueva</button>
+      <button id="btn-custom-close" class="btn btn-ghost" type="button">Cerrar</button>
+    </div>
+    <div id="custom-edit-view" class="hidden">
+      <h2 id="custom-edit-title">Nueva categoría</h2>
+      <p class="sub">Ponle nombre y pega tus palabras. Nadie más verá la lista.</p>
+      <label for="custom-name">Nombre de la categoría</label>
+      <input id="custom-name" type="text" maxlength="30" autocomplete="off" placeholder="Ej.: Nuestro pueblo">
+      <label for="custom-words">Palabras</label>
+      <textarea id="custom-words" rows="7" placeholder="Una por línea, o separadas por comas:&#10;la plaza&#10;el bar de Paco&#10;la fuente, el río, la ermita"></textarea>
+      <p class="custom-hint">Mínimo 5 palabras. Los duplicados se quitan solos, también si cambian las mayúsculas o las tildes.</p>
+      <p class="word-count low" id="custom-count">0 palabras válidas (mínimo 5)</p>
+      <div class="form-error" id="custom-error" role="alert"></div>
+      <button id="btn-custom-save" class="btn btn-coral" type="button">Guardar categoría</button>
+      <button id="btn-custom-delete" class="btn btn-ghost hidden" type="button">Borrar esta categoría</button>
+      <button id="btn-custom-cancel" class="btn btn-ghost" type="button">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Datos ================= */
+var CATEGORIES = {
+  comida: { label:"Comida", words:["pizza","tortilla de patatas","sushi","hamburguesa","paella","croissant","helado","chocolate","queso","aguacate","sopa","ensalada","bocadillo","churros","aceitunas","jamón","pasta","curry","tacos","gazpacho","tarta de queso","café","zumo de naranja","pan","huevos fritos","salmón","lentejas","empanada","brownie","sandía","croquetas","fabada"] },
+  animales: { label:"Animales", words:["elefante","pingüino","jirafa","pulpo","zorro","búho","caballo","tortuga","araña","ballena","canguro","murciélago","abeja","lobo","panda","cocodrilo","flamenco","erizo","delfín","camello","ardilla","tiburón","mariposa","gallina","oso polar","rana","león","caracol","hipopótamo","koala","medusa","murciélago"] },
+  lugares: { label:"Lugares", words:["playa","biblioteca","hospital","aeropuerto","cine","mercado","montaña","desierto","isla","castillo","museo","estación de tren","farmacia","gimnasio","oficina","parque","puerto","cueva","faro","universidad","hotel","granja","puente","volcán","jardín","teatro","piscina","camping","bodega","ayuntamiento","cementerio","peluquería"] },
+  objetos: { label:"Objetos", words:["paraguas","bicicleta","espejo","llave","mochila","reloj","gafas de sol","cepillo de dientes","silla","lámpara","tijeras","guitarra","cámara","maleta","vela","martillo","globo","libro","teléfono","escoba","almohada","botella","anillo","sombrero","cuchara","mapa","tienda de campaña","patinete","radio","abanico","termómetro","sacacorchos"] },
+  profesiones: { label:"Profesiones", words:["bombero","dentista","cocinero","profesor","piloto","fontanero","astronauta","peluquero","veterinario","arquitecto","músico","jardinero","cartero","juez","enfermero","electricista","fotógrafo","panadero","socorrista","detective","actor","granjero","mecánico","bibliotecario","cirujano","camarero","pintor","taxista","científico","árbitro","traductor","apicultor"] },
+  deportes: { label:"Deportes", words:["fútbol","baloncesto","tenis","natación","ciclismo","boxeo","esquí","surf","escalada","atletismo","golf","rugby","voleibol","judo","patinaje","remo","esgrima","hockey","maratón","buceo","gimnasia","bádminton","ping-pong","snowboard","equitación","tiro con arco","balonmano","skate","yoga","senderismo","pádel","ajedrez"] },
+  cine: { label:"Cine y series", words:["palomitas","alfombra roja","villano","superhéroe","banda sonora","doblaje","subtítulos","taquilla","rodaje","claqueta","efectos especiales","comedia","película de terror","documental","animación","secuela","protagonista","cartel","festival de cine","spoiler","maratón de series","episodio","temporada","director","guion","estreno","butaca","tráiler","crítica","premio Óscar","extra de cine","doble de acción"] },
+  tecnologia: { label:"Tecnología", words:["robot","inteligencia artificial","contraseña","videojuego","dron","impresora 3D","realidad virtual","aplicación","wifi","batería","pantalla táctil","auriculares","satélite","código QR","altavoz inteligente","teclado","ratón","cargador","memoria USB","red social","emoticono","directo en línea","algoritmo","servidor","cámara web","reloj inteligente","consola","procesador","la nube","cortafuegos","auriculares inalámbricos","asistente de voz"] }
+};
+var AVATAR_COLORS = ["#ffc53d","#00b8a9","#ff8fab","#8ecae6","#b8f135","#ffb703","#cdb4db","#90e0a8","#ff9e6d","#7bdff2"];
+
+/* ================= Lógica pura (verificable) ================= */
+function normalizeAnswer(s){
+  return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9ñ ]/g," ").replace(/\s+/g," ").trim()
+    .replace(/^(el|la|los|las|un|una|unos|unas) /,"");
+}
+function answerMatches(guess, word){
+  var g = normalizeAnswer(guess), w = normalizeAnswer(word);
+  if(!g || !w) return false;
+  if(g === w) return true;
+  var sing = function(x){ return x.replace(/es$/,"").replace(/s$/,""); };
+  return sing(g) === sing(w);
+}
+function shuffle(arr, rng){
+  var a = arr.slice(), r = rng || Math.random;
+  for(var i=a.length-1;i>0;i--){ var j = Math.floor(r()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+  return a;
+}
+function assignRoles(playerIds, impostorCount, rng){
+  var shuffled = shuffle(playerIds, rng);
+  return { impostorIds: shuffled.slice(0, impostorCount), turnOrder: shuffle(playerIds, rng) };
+}
+function tallyVotes(votes){
+  var counts = {}, total = 0;
+  Object.keys(votes||{}).forEach(function(voter){
+    var target = votes[voter];
+    if(!target) return;
+    counts[target] = (counts[target]||0) + 1; total++;
+  });
+  var max = 0;
+  Object.keys(counts).forEach(function(id){ if(counts[id] > max) max = counts[id]; });
+  var leaders = Object.keys(counts).filter(function(id){ return counts[id] === max; });
+  return { counts:counts, total:total, max:max, leaders:leaders,
+           caughtId: (total>0 && leaders.length===1) ? leaders[0] : null,
+           tie: total>0 && leaders.length>1 };
+}
+function computePoints(opts){
+  /* opts: {playerIds, impostorIds, votes, caughtId, guessCorrect|null} */
+  var points = {};
+  opts.playerIds.forEach(function(id){ points[id] = 0; });
+  var isImp = function(id){ return opts.impostorIds.indexOf(id) >= 0; };
+  var caughtImpostor = opts.caughtId && isImp(opts.caughtId);
+  if(!caughtImpostor){
+    var each = opts.impostorIds.length > 1 ? 2 : 3;
+    opts.impostorIds.forEach(function(id){ points[id] += each; });
+  } else if(opts.guessCorrect){
+    points[opts.caughtId] += 2;
+    opts.impostorIds.forEach(function(id){ if(id !== opts.caughtId) points[id] += 1; });
+  } else {
+    opts.playerIds.forEach(function(id){ if(!isImp(id)) points[id] += 1; });
+    Object.keys(opts.votes||{}).forEach(function(voter){
+      if(opts.votes[voter] === opts.caughtId && !isImp(voter)) points[voter] += 1;
+    });
+  }
+  return points;
+}
+var CUSTOM_MIN_WORDS = 5, CUSTOM_MAX_WORDS = 200;
+function parseCustomWords(text){
+  var raw = String(text||"").split(/[\n,;]+/);
+  var seen = {}, words = [], duplicates = 0, tooLong = 0;
+  raw.forEach(function(part){
+    var w = part.replace(/\s+/g," ").trim();
+    if(!w) return;
+    if(w.length > 40){ tooLong++; return; }
+    var key = normalizeAnswer(w);
+    if(!key) return;
+    if(seen[key]){ duplicates++; return; }
+    seen[key] = true; words.push(w);
+  });
+  return { words:words, duplicates:duplicates, tooLong:tooLong };
+}
+function validateCustomCategory(name, words, existing, editingId){
+  var n = String(name||"").replace(/\s+/g," ").trim();
+  if(n.length < 2) return "Ponle un nombre a la categoría (al menos 2 letras).";
+  if(n.length > 30) return "El nombre es demasiado largo (máximo 30 caracteres).";
+  var norm = normalizeAnswer(n);
+  var clash = (existing||[]).some(function(c){
+    return c.id !== editingId && normalizeAnswer(c.name) === norm;
+  });
+  if(clash) return "Ya tienes una categoría llamada «"+n+"». Elige otro nombre o edita la que ya existe.";
+  if(!words || words.length < CUSTOM_MIN_WORDS)
+    return "Hacen falta al menos "+CUSTOM_MIN_WORDS+" palabras distintas y llevas "+(words?words.length:0)+".";
+  if(words.length > CUSTOM_MAX_WORDS)
+    return "Demasiadas palabras: el máximo es "+CUSTOM_MAX_WORDS+" y llevas "+words.length+".";
+  return null;
+}
+window.ImpostorGame = { CATEGORIES:CATEGORIES, normalizeAnswer:normalizeAnswer,
+  answerMatches:answerMatches, assignRoles:assignRoles, tallyVotes:tallyVotes,
+  computePoints:computePoints, shuffle:shuffle,
+  parseCustomWords:parseCustomWords, validateCustomCategory:validateCustomCategory };
+
+/* ================= Estado ================= */
+var PEER_PREFIX = "el-impostor-sala-";
+var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+var S = {
+  role:null,            // 'host' | 'guest'
+  peer:null, conn:null, // conn = conexión con el anfitrión (invitado)
+  conns:{},             // anfitrión: playerId -> DataConnection
+  code:"", myId:null, myName:"",
+  players:[],           // [{id,name,isHost,connected,score}]
+  settings:{ category:"aleatoria", impostors:1, debateSec:120, hint:true },
+  customCategories:[], // solo anfitrión: [{id,name,words}] guardadas en su móvil
+  editingCustomId:null, customReturnToList:false,
+  phase:"home", round:0,
+  secret:null,          // {isImpostor, word, categoryLabel, spectator}
+  turnOrder:[], currentTurn:0,
+  debateEndsAt:0, guessEndsAt:0,
+  myVote:null, votedCount:0, voteTotal:0,
+  caughtId:null, result:null,
+  // solo anfitrión:
+  hostRound:null, usedWords:{}, playerSeq:0, createRetries:0, joining:false,
+  // vía alternativa de señalización (MQTT + WebRTC nativo):
+  mqttClients:[], mqttClient:null, mqttSessions:{},
+  transportReady:false, createTimeout:null
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function playerById(id){ for(var i=0;i<S.players.length;i++) if(S.players[i].id===id) return S.players[i]; return null; }
+function playerName(id){ var p=playerById(id); return p?p.name:"—"; }
+function showError(msg){ var b=$("error-box"); b.textContent=msg; b.classList.remove("info"); b.classList.add("show");
+  window.scrollTo({top:0,behavior:"smooth"}); }
+function showInfo(msg){ var b=$("error-box"); b.textContent=msg; b.classList.add("info"); b.classList.add("show");
+  window.scrollTo({top:0,behavior:"smooth"}); }
+function clearError(){ $("error-box").classList.remove("show"); $("error-box").classList.remove("info"); }
+function showScreen(name){
+  ["home","lobby","secret","debate","vote","guess","result"].forEach(function(n){
+    $("screen-"+n).classList.toggle("hidden", n!==name);
+  });
+  S.phase = name;
+  window.scrollTo({top:0});
+}
+function avatarColor(id){
+  var h=0, s=String(id);
+  for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;
+  return AVATAR_COLORS[h%AVATAR_COLORS.length];
+}
+function playerLi(p, opts){
+  opts = opts||{};
+  var li=document.createElement("li");
+  if(!p.connected) li.className="disconnected";
+  var initial=(p.name||"?").trim().charAt(0).toUpperCase();
+  var tags="";
+  if(p.isHost) tags+='<span class="tag">Anfitrión</span>';
+  if(p.id===S.myId) tags+='<span class="tag me">Tú</span>';
+  if(!p.connected) tags+='<span class="tag off">Desconectado</span>';
+  li.innerHTML='<span class="avatar" style="background:'+avatarColor(p.id)+'">'+esc(initial)+'</span>'+
+    '<span class="who">'+esc(p.name)+'</span>'+tags+
+    (opts.score?'<span class="score-pill">'+p.score+' pts</span>':"");
+  return li;
+}
+function fmtTime(ms){
+  var s=Math.max(0,Math.ceil(ms/1000));
+  return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
+}
+
+/* ================= Red: utilidades ================= */
+/* STUN + TURN: sin TURN, muchos móviles (datos móviles, redes con NAT
+   simétrico) nunca consiguen abrir el canal directo y la entrada a la
+   sala se queda colgada aunque el código sea correcto. */
+var ICE_SERVERS=[
+  {urls:"stun:stun.l.google.com:19302"},
+  {urls:"stun:stun1.l.google.com:19302"},
+  {urls:"turn:0.peerjs.com:3478",username:"peerjs",credential:"peerjsp"},
+  {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"}
+];
+var PEER_CONFIG={ config:{ iceServers:ICE_SERVERS }};
+var PEER_CDNS=[
+  "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",
+  "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"
+];
+function ensurePeerLoaded(cb){
+  if(typeof Peer!=="undefined"){ cb(true); return; }
+  var i=0;
+  (function next(){
+    if(typeof Peer!=="undefined"){ cb(true); return; }
+    if(i>=PEER_CDNS.length){ cb(false); return; }
+    var sc=document.createElement("script");
+    sc.src=PEER_CDNS[i++];
+    sc.onload=function(){ if(typeof Peer!=="undefined") cb(true); else next(); };
+    sc.onerror=next;
+    document.head.appendChild(sc);
+  })();
+}
+/* Segunda vía de señalización, independiente del servidor de PeerJS:
+   si este da "server-error" (no responde), los móviles se presentan a
+   través de brokers MQTT públicos y abren el mismo canal WebRTC directo.
+   El anfitrión escucha en todos los brokers a la vez y el invitado los
+   prueba uno a uno, así coinciden aunque uno de los brokers falle.
+   Por MQTT solo viaja la presentación (SDP/ICE); el juego sigue yendo
+   directo de móvil a móvil. */
+var MQTT_BROKERS=[
+  "wss://mqtt.eclipseprojects.io:443/mqtt",
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://broker.hivemq.com:8884/mqtt",
+  "wss://test.mosquitto.org:8081/mqtt"
+];
+var MQTT_CDNS=[
+  "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js",
+  "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"
+];
+function mqttLoaded(){ return typeof mqtt!=="undefined" && !!mqtt.connect; }
+function ensureMqttLoaded(cb){
+  if(mqttLoaded()){ cb(true); return; }
+  var i=0;
+  (function next(){
+    if(mqttLoaded()){ cb(true); return; }
+    if(i>=MQTT_CDNS.length){ cb(false); return; }
+    var sc=document.createElement("script");
+    sc.src=MQTT_CDNS[i++];
+    sc.onload=function(){ if(mqttLoaded()) cb(true); else next(); };
+    sc.onerror=next;
+    document.head.appendChild(sc);
+  })();
+}
+function randId(n){
+  var chars="abcdefghijklmnopqrstuvwxyz0123456789", out="";
+  for(var i=0;i<n;i++) out+=chars[Math.floor(Math.random()*chars.length)];
+  return out;
+}
+function signalTopic(code,suffix){ return "el-impostor-v1/"+code+"/"+suffix; }
+function publishSignal(client,topic,msg){
+  try{ client.publish(topic,JSON.stringify(msg),{qos:1}); }catch(e){}
+}
+/* Envuelve un RTCDataChannel con la misma interfaz que una conexión de
+   PeerJS (open/send/on), para que el resto del juego no distinga la vía. */
+function makeRtcConn(pc,dc){
+  var handlers={open:[],data:[],close:[],error:[]};
+  var closeEmitted=false;
+  var conn={
+    open:false,
+    on:function(ev,cb){
+      (handlers[ev]=handlers[ev]||[]).push(cb);
+      if(ev==="open" && conn.open) setTimeout(cb,0);
+    },
+    send:function(msg){ dc.send(JSON.stringify(msg)); },
+    close:function(){
+      try{ dc.close(); }catch(e){}
+      try{ pc.close(); }catch(e){}
+    }
+  };
+  function emit(ev,arg){
+    (handlers[ev]||[]).slice().forEach(function(cb){ try{ cb(arg); }catch(e){} });
+  }
+  function emitClose(){
+    if(closeEmitted) return;
+    closeEmitted=true; conn.open=false; emit("close");
+  }
+  dc.onopen=function(){ conn.open=true; emit("open"); };
+  dc.onmessage=function(ev){
+    var msg; try{ msg=JSON.parse(ev.data); }catch(e){ return; }
+    emit("data",msg);
+  };
+  dc.onclose=emitClose;
+  dc.onerror=function(err){ emit("error",err); };
+  pc.onconnectionstatechange=function(){
+    if(pc.connectionState==="failed" || pc.connectionState==="closed") emitClose();
+  };
+  return conn;
+}
+function addRemoteIce(session,candidate){
+  if(!candidate) return;
+  if(!session.remoteSet){ session.pendingIce.push(candidate); return; }
+  try{
+    var p=session.pc.addIceCandidate(candidate);
+    if(p && p.catch) p.catch(function(){});
+  }catch(e){}
+}
+/* Envía sin perder mensajes: si el canal aún no ha abierto en este lado
+   (pasa al responder al "join": el invitado ya puede enviar pero el
+   anfitrión todavía no marca la conexión como abierta), el mensaje se
+   encola y sale en cuanto abre, en vez de descartarse en silencio. */
+function safeSend(conn,msg){
+  if(!conn) return;
+  if(conn.open){ try{ conn.send(msg); }catch(e){} return; }
+  conn.__pending=conn.__pending||[];
+  conn.__pending.push(msg);
+  if(!conn.__pendingHook){
+    conn.__pendingHook=true;
+    conn.on("open",function(){
+      var queued=conn.__pending||[];
+      conn.__pending=[];
+      queued.forEach(function(m){ try{ conn.send(m); }catch(e){} });
+    });
+  }
+}
+function broadcast(msg){
+  Object.keys(S.conns).forEach(function(pid){ safeSend(S.conns[pid],msg); });
+}
+function sendTo(playerId, msg){ safeSend(S.conns[playerId],msg); }
+function sendToHost(msg){ safeSend(S.conn,msg); }
+function publicPlayers(){
+  return S.players.map(function(p){
+    return {id:p.id,name:p.name,isHost:p.isHost,connected:p.connected,score:p.score};
+  });
+}
+function broadcastLobby(){
+  broadcast({type:"lobby", players:publicPlayers(), settings:S.settings, round:S.round});
+  renderLobby();
+}
+function stopHostMqtt(){
+  S.mqttClients.forEach(function(c){ try{ c.end(true); }catch(e){} });
+  S.mqttClients=[];
+  Object.keys(S.mqttSessions).forEach(function(k){
+    try{ S.mqttSessions[k].pc.close(); }catch(e){}
+  });
+  S.mqttSessions={};
+}
+function destroyPeer(){
+  try{ if(S.conn) S.conn.close(); }catch(e){}
+  Object.keys(S.conns).forEach(function(k){ try{ S.conns[k].close(); }catch(e){} });
+  try{ if(S.peer) S.peer.destroy(); }catch(e){}
+  if(S.mqttClient){ try{ S.mqttClient.end(true); }catch(e){} }
+  stopHostMqtt();
+  if(S.createTimeout){ clearTimeout(S.createTimeout); S.createTimeout=null; }
+  S.peer=null; S.conn=null; S.conns={}; S.mqttClient=null; S.transportReady=false;
+}
+function leaveRoom(notify){
+  if(S.role==="host" && notify) broadcast({type:"roomClosed"});
+  destroyPeer();
+  S.role=null; S.players=[]; S.myId=null; S.secret=null; S.result=null;
+  S.welcomed=false; S.joining=false;
+  S.hostRound=null; S.round=0; S.myVote=null;
+  $("conn-banner").classList.remove("show");
+  clearError();
+  showScreen("home");
+}
+
+/* ================= Categorías personalizadas (solo anfitrión) =================
+   Viven en el móvil del anfitrión. Nunca se envía la lista a los demás:
+   por P2P viajan solo el nombre (para el resumen de la sala y la pista)
+   y, en el reparto, la palabra de cada jugador no impostor. */
+var CUSTOM_STORAGE_KEY = "el-impostor-categorias-personalizadas-v1";
+function loadCustomCategories(){
+  try{
+    var raw = window.localStorage.getItem(CUSTOM_STORAGE_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    if(!Array.isArray(arr)) return [];
+    return arr.filter(function(c){
+      return c && typeof c.id==="string" && typeof c.name==="string" &&
+        Array.isArray(c.words) && c.words.length>=CUSTOM_MIN_WORDS;
+    }).map(function(c){
+      return { id:c.id, name:c.name.slice(0,30),
+               words:parseCustomWords(c.words.join("\n")).words.slice(0,CUSTOM_MAX_WORDS) };
+    }).filter(function(c){ return c.words.length>=CUSTOM_MIN_WORDS; });
+  }catch(e){ return []; }
+}
+function persistCustomCategories(){
+  try{
+    window.localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(S.customCategories));
+    return true;
+  }catch(e){ return false; }
+}
+function customById(id){
+  for(var i=0;i<S.customCategories.length;i++)
+    if(S.customCategories[i].id===id) return S.customCategories[i];
+  return null;
+}
+function isCustomKey(key){ return typeof key==="string" && key.indexOf("custom:")===0; }
+function categorySource(key){
+  /* Devuelve {label, words, usedKey} o null. Solo tiene sentido en el anfitrión. */
+  if(isCustomKey(key)){
+    var c = customById(key.slice(7));
+    return c ? { label:c.name, words:c.words, usedKey:key } : null;
+  }
+  var b = CATEGORIES[key];
+  return b ? { label:b.label, words:b.words, usedKey:key } : null;
+}
+function rebuildCategorySelect(selectedValue){
+  var sel = $("set-category");
+  var current = selectedValue || sel.value || "aleatoria";
+  sel.innerHTML = "";
+  var add = function(value, text){
+    var o=document.createElement("option"); o.value=value; o.textContent=text; sel.appendChild(o);
+  };
+  add("aleatoria", S.customCategories.length
+    ? "Aleatoria (incluye las tuyas ★)" : "Aleatoria (sorpresa)");
+  Object.keys(CATEGORIES).forEach(function(key){
+    add(key, CATEGORIES[key].label+" ("+CATEGORIES[key].words.length+" palabras)");
+  });
+  S.customCategories.forEach(function(c){
+    add("custom:"+c.id, "★ "+c.name+" ("+c.words.length+" palabras)");
+  });
+  add("__new__", "＋ Crear categoría personalizada…");
+  sel.value = categorySource(current) || current==="aleatoria" ? current : "aleatoria";
+  updateCustomButtons();
+}
+function updateCustomButtons(){
+  var n = S.customCategories.length;
+  $("btn-my-categories").textContent = "★ Mis categorías personalizadas" + (n ? " ("+n+")" : "");
+  var sel = $("set-category");
+  $("btn-edit-category").classList.toggle("hidden", !(sel && isCustomKey(sel.value)));
+}
+function openCustomModal(view, id, returnToList){
+  S.customReturnToList = !!returnToList;
+  $("custom-modal").classList.remove("hidden");
+  if(view==="list" && S.customCategories.length===0) view="new";
+  if(view==="list"){
+    renderCustomList();
+    $("custom-list-view").classList.remove("hidden");
+    $("custom-edit-view").classList.add("hidden");
+  } else {
+    var editing = view==="edit" ? customById(id) : null;
+    S.editingCustomId = editing ? editing.id : null;
+    $("custom-edit-title").textContent = editing ? "Editar «"+editing.name+"»" : "Nueva categoría";
+    $("custom-name").value = editing ? editing.name : "";
+    $("custom-words").value = editing ? editing.words.join("\n") : "";
+    $("btn-custom-delete").classList.toggle("hidden", !editing);
+    resetDeleteButton();
+    hideCustomError();
+    updateCustomCount();
+    $("custom-list-view").classList.add("hidden");
+    $("custom-edit-view").classList.remove("hidden");
+    setTimeout(function(){ $(editing?"custom-words":"custom-name").focus(); },80);
+  }
+}
+function closeCustomModal(){
+  $("custom-modal").classList.add("hidden");
+  S.editingCustomId = null;
+}
+function renderCustomList(){
+  var list = $("custom-list"); list.innerHTML = "";
+  $("custom-list-empty").classList.toggle("hidden", S.customCategories.length>0);
+  S.customCategories.forEach(function(c){
+    var li=document.createElement("li");
+    li.innerHTML='<div class="who"><div class="nm">★ '+esc(c.name)+'</div>'+
+      '<div class="ct">'+c.words.length+' palabras</div></div>';
+    var b=document.createElement("button");
+    b.type="button"; b.className="btn btn-yellow"; b.textContent="Editar";
+    b.addEventListener("click",function(){ openCustomModal("edit", c.id, true); });
+    li.appendChild(b);
+    list.appendChild(li);
+  });
+}
+function hideCustomError(){ $("custom-error").classList.remove("show"); }
+function showCustomError(msg){
+  var e=$("custom-error"); e.textContent=msg; e.classList.add("show");
+}
+function updateCustomCount(){
+  var parsed = parseCustomWords($("custom-words").value);
+  var el = $("custom-count");
+  var ok = parsed.words.length>=CUSTOM_MIN_WORDS && parsed.words.length<=CUSTOM_MAX_WORDS;
+  el.className = "word-count " + (ok ? "ok" : "low");
+  el.textContent = parsed.words.length + (parsed.words.length===1?" palabra válida":" palabras válidas") +
+    (parsed.words.length<CUSTOM_MIN_WORDS ? " (mínimo "+CUSTOM_MIN_WORDS+")" : "") +
+    (parsed.duplicates ? " · "+parsed.duplicates+" duplicada"+(parsed.duplicates>1?"s":"")+" fuera" : "") +
+    (parsed.tooLong ? " · "+parsed.tooLong+" demasiado larga"+(parsed.tooLong>1?"s":"")+" fuera" : "");
+  return parsed;
+}
+var deleteArmed=false, deleteArmTimer=null;
+function resetDeleteButton(){
+  deleteArmed=false;
+  if(deleteArmTimer) clearTimeout(deleteArmTimer);
+  $("btn-custom-delete").textContent="Borrar esta categoría";
+}
+function saveCustomCategory(){
+  var name = $("custom-name").value.replace(/\s+/g," ").trim();
+  var parsed = updateCustomCount();
+  var err = validateCustomCategory(name, parsed.words, S.customCategories, S.editingCustomId);
+  if(err){ showCustomError(err); return; }
+  hideCustomError();
+  var cat;
+  if(S.editingCustomId && customById(S.editingCustomId)){
+    cat = customById(S.editingCustomId);
+    cat.name = name; cat.words = parsed.words;
+    delete S.usedWords["custom:"+cat.id];
+  } else {
+    cat = { id:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+            name:name, words:parsed.words };
+    S.customCategories.push(cat);
+  }
+  var saved = persistCustomCategories();
+  rebuildCategorySelect("custom:"+cat.id);
+  if(S.role==="host" && S.phase==="lobby"){
+    readSettings(); broadcastLobby();
+    $("custom-status").textContent = "Categoría «"+cat.name+"» guardada con "+cat.words.length+
+      " palabras y elegida para la ronda." + (saved ? "" : " Ojo: este navegador no ha dejado guardarla para futuras partidas.");
+  }
+  if(S.customReturnToList){
+    openCustomModal("list", null, false);
+  } else {
+    closeCustomModal();
+    if(S.phase==="home" && !saved)
+      showError("La categoría se ha creado para esta sesión, pero este navegador no ha dejado guardarla en tu móvil.");
+  }
+}
+function deleteCustomCategory(){
+  var cat = customById(S.editingCustomId);
+  if(!cat){ closeCustomModal(); return; }
+  if(!deleteArmed){
+    deleteArmed=true;
+    $("btn-custom-delete").textContent="Pulsa otra vez para borrar «"+cat.name+"»";
+    deleteArmTimer=setTimeout(resetDeleteButton,3500);
+    return;
+  }
+  resetDeleteButton();
+  S.customCategories = S.customCategories.filter(function(c){ return c.id!==cat.id; });
+  delete S.usedWords["custom:"+cat.id];
+  persistCustomCategories();
+  var wasSelected = $("set-category").value === "custom:"+cat.id;
+  rebuildCategorySelect(wasSelected ? "aleatoria" : $("set-category").value);
+  if(S.role==="host" && S.phase==="lobby"){
+    readSettings(); broadcastLobby();
+    $("custom-status").textContent = "Categoría «"+cat.name+"» borrada.";
+  }
+  if(S.customReturnToList) openCustomModal("list", null, false);
+  else closeCustomModal();
+}
+
+/* ================= Anfitrión ================= */
+function makeCode(){
+  var c="";
+  for(var i=0;i<5;i++) c+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];
+  return c;
+}
+function createRoom(name){
+  clearError();
+  var btn=$("btn-create");
+  btn.disabled=true; btn.textContent="Creando sala…";
+  S.role="host"; S.myName=name; S.myId="host"; S.createRetries=0;
+  S.transportReady=false;
+  S.code=makeCode();
+  S.players=[{id:"host",name:name,isHost:true,connected:true,score:0}];
+  S.round=0;
+  /* Las dos vías a la vez: si el servidor de PeerJS da "server-error",
+     la sala sigue viva por la vía MQTT y los invitados entran por ahí. */
+  startHostMqtt();
+  S.createTimeout=setTimeout(function(){
+    if(S.role==="host" && !S.transportReady){
+      leaveRoom(false);
+      btn.disabled=false; btn.textContent="Crear sala";
+      showError("No se ha podido crear la sala: no responde ningún servidor de conexión. Revisa tu conexión a internet e inténtalo de nuevo.");
+    }
+  },20000);
+  ensurePeerLoaded(function(ok){
+    if(S.role!=="host" || !ok) return;
+    tryCreatePeer();
+  });
+}
+function hostTransportReady(){
+  if(S.role!=="host" || S.transportReady) return;
+  S.transportReady=true;
+  if(S.createTimeout){ clearTimeout(S.createTimeout); S.createTimeout=null; }
+  var btn=$("btn-create");
+  btn.disabled=false; btn.textContent="Crear sala";
+  readSettings();
+  renderLobby(); showScreen("lobby");
+}
+function tryCreatePeer(){
+  if(S.role!=="host" || typeof Peer==="undefined") return;
+  var peer;
+  try{ peer=new Peer(PEER_PREFIX+S.code.toLowerCase(),PEER_CONFIG); }
+  catch(e){ return; }
+  S.peer=peer;
+  peer.on("open",function(){ if(S.peer===peer) hostTransportReady(); });
+  peer.on("connection",function(conn){ hostOnConnection(conn); });
+  peer.on("error",function(err){
+    if(S.peer!==peer) return;
+    var type=err && err.type;
+    if(type==="unavailable-id" && !S.transportReady && S.createRetries<6){
+      /* Código ocupado en PeerJS y aún sin sala: código nuevo y a empezar
+         (la escucha MQTT se mueve al código nuevo). */
+      S.createRetries++;
+      try{ peer.destroy(); }catch(e){}
+      S.peer=null;
+      S.code=makeCode();
+      stopHostMqtt();
+      startHostMqtt();
+      tryCreatePeer();
+      return;
+    }
+    if((type==="server-error" || type==="network" ||
+        type==="socket-error" || type==="socket-closed") && S.createRetries<3){
+      S.createRetries++;
+      try{ peer.destroy(); }catch(e){}
+      S.peer=null;
+      setTimeout(tryCreatePeer,1000*S.createRetries);
+      return;
+    }
+    /* Otros errores: si la vía MQTT funciona, la sala sigue viva. */
+  });
+  peer.on("disconnected",function(){
+    /* Se cayó la conexión con el servidor de señalización: intentar reconectar
+       para que puedan seguir uniéndose jugadores. Las conexiones ya abiertas siguen. */
+    if(S.role==="host" && S.peer===peer && !peer.destroyed){
+      try{ peer.reconnect(); }catch(e){}
+    }
+  });
+}
+function startHostMqtt(){
+  ensureMqttLoaded(function(ok){
+    if(!ok || S.role!=="host") return;
+    MQTT_BROKERS.forEach(function(url){
+      var client;
+      try{
+        client=mqtt.connect(url,{clientId:"imp-h-"+randId(10),clean:true,
+          connectTimeout:8000,reconnectPeriod:3000,keepalive:30});
+      }catch(e){ return; }
+      S.mqttClients.push(client);
+      client.on("connect",function(){
+        if(S.mqttClients.indexOf(client)<0) return;
+        client.subscribe(signalTopic(S.code,"host"),{qos:1},function(err){
+          if(!err) hostTransportReady();
+        });
+      });
+      client.on("message",function(topic,payload){
+        if(S.mqttClients.indexOf(client)>=0) hostMqttMessage(client,payload);
+      });
+      client.on("error",function(){});
+    });
+  });
+}
+function hostMqttMessage(client,payload){
+  if(S.role!=="host") return;
+  var msg;
+  try{ msg=JSON.parse(payload.toString()); }catch(e){ return; }
+  if(!msg || !msg.from) return;
+  if(msg.kind==="offer") hostMqttOffer(client,msg);
+  else if(msg.kind==="ice"){
+    var session=S.mqttSessions[msg.from];
+    if(session) addRemoteIce(session,msg.candidate);
+  }
+}
+function hostMqttOffer(client,msg){
+  var guestKey=msg.from;
+  var old=S.mqttSessions[guestKey];
+  if(old && old.conn && old.conn.open) return; /* ese invitado ya está dentro */
+  if(old){ try{ old.pc.close(); }catch(e){} }
+  var pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
+  var session={pc:pc,conn:null,remoteSet:false,pendingIce:[]};
+  S.mqttSessions[guestKey]=session;
+  pc.ondatachannel=function(ev){
+    var conn=makeRtcConn(pc,ev.channel);
+    session.conn=conn;
+    hostOnConnection(conn);
+  };
+  pc.onicecandidate=function(ev){
+    if(ev.candidate) publishSignal(client,signalTopic(S.code,"g/"+guestKey),
+      {v:1,from:"host",kind:"ice",
+       candidate:ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate});
+  };
+  pc.setRemoteDescription(msg.sdp).then(function(){
+    session.remoteSet=true;
+    session.pendingIce.forEach(function(c){ addRemoteIce(session,c); });
+    session.pendingIce=[];
+    return pc.createAnswer();
+  }).then(function(answer){
+    return pc.setLocalDescription(answer);
+  }).then(function(){
+    publishSignal(client,signalTopic(S.code,"g/"+guestKey),
+      {v:1,from:"host",kind:"answer",
+       sdp:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
+  }).catch(function(){});
+}
+function hostOnConnection(conn){
+  conn.on("data",function(msg){ hostOnMessage(conn,msg); });
+  conn.on("close",function(){ hostOnDisconnect(conn); });
+  conn.on("error",function(){ hostOnDisconnect(conn); });
+}
+function hostOnDisconnect(conn){
+  var pid=conn.__playerId;
+  if(!pid) return;
+  if(S.conns[pid]===conn) delete S.conns[pid];
+  var p=playerById(pid);
+  if(p && p.connected){
+    p.connected=false;
+    broadcastLobby();
+    maybeFinishVote();
+  }
+}
+function hostOnMessage(conn,msg){
+  if(!msg || !msg.type) return;
+  if(msg.type==="join"){ hostHandleJoin(conn,msg); return; }
+  var pid=conn.__playerId;
+  if(!pid) return;
+  if(msg.type==="vote"){ hostHandleVote(pid,msg.targetId); }
+  else if(msg.type==="guess"){ hostHandleGuess(pid,msg.text); }
+}
+function hostHandleJoin(conn,msg){
+  var name=String(msg.name||"").trim().slice(0,20) || "Jugador";
+  /* Reintento del mismo invitado (reenvía su "join" hasta recibir el
+     welcome): responder otra vez sin crear un jugador duplicado. */
+  if(conn.__playerId){
+    var already=playerById(conn.__playerId);
+    if(already){
+      already.connected=true;
+      S.conns[already.id]=conn;
+      sendTo(already.id,{type:"welcome", playerId:already.id, code:S.code,
+                         yourName:already.name, renamed:false,
+                         players:publicPlayers(), settings:S.settings, round:S.round});
+      if(S.hostRound && S.phase!=="lobby") sendPhaseStateTo(already.id);
+      return;
+    }
+  }
+  var norm=normalizeAnswer(name);
+  var existing=null;
+  for(var i=0;i<S.players.length;i++){
+    if(normalizeAnswer(S.players[i].name)===norm){ existing=S.players[i]; break; }
+  }
+  var player, renamed=false;
+  if(existing && !existing.connected){
+    player=existing; player.connected=true; /* reconexión: conserva id y puntos */
+  } else {
+    var finalName=name;
+    if(existing){
+      /* Ya hay alguien conectado con ese nombre (p. ej. pruebas la sala
+         desde otro móvil con tu mismo nombre): en vez de rechazar la
+         entrada, entra como «Nombre 2», «Nombre 3»… */
+      var n=2, base=name.slice(0,16).trim();
+      while(S.players.some(function(pl){
+        return normalizeAnswer(pl.name)===normalizeAnswer(base+" "+n);
+      })) n++;
+      finalName=base+" "+n;
+      renamed=true;
+    }
+    S.playerSeq++;
+    player={id:"p"+S.playerSeq+"-"+Math.random().toString(36).slice(2,7),
+            name:finalName,isHost:false,connected:true,score:0};
+    S.players.push(player);
+  }
+  conn.__playerId=player.id;
+  S.conns[player.id]=conn;
+  sendTo(player.id,{type:"welcome", playerId:player.id, code:S.code,
+                    yourName:player.name, renamed:renamed,
+                    players:publicPlayers(), settings:S.settings, round:S.round});
+  broadcastLobby();
+  /* Si hay una ronda en curso, ponerle al día (reconexión o espectador). */
+  if(S.hostRound && S.phase!=="lobby") sendPhaseStateTo(player.id);
+}
+function pickWord(categoryKey){
+  var key=categoryKey;
+  if(key==="aleatoria"){
+    var keys=Object.keys(CATEGORIES).concat(
+      S.customCategories.map(function(c){ return "custom:"+c.id; }));
+    key=keys[Math.floor(Math.random()*keys.length)];
+  }
+  var source=categorySource(key);
+  if(!source) source=categorySource("comida"), key="comida";
+  var words=source.words;
+  var used=S.usedWords[source.usedKey]||[];
+  var pool=words.filter(function(w){ return used.indexOf(w)<0; });
+  if(pool.length===0){ pool=words.slice(); S.usedWords[source.usedKey]=[]; }
+  var word=pool[Math.floor(Math.random()*pool.length)];
+  (S.usedWords[source.usedKey]=S.usedWords[source.usedKey]||[]).push(word);
+  return { key:key, label:source.label, word:word };
+}
+function hostStartRound(){
+  var inRound=S.players.filter(function(p){ return p.connected; });
+  if(inRound.length<3){ showError("Hacen falta al menos 3 jugadores conectados para empezar."); return; }
+  if(S.settings.category!=="aleatoria" && !categorySource(S.settings.category)){
+    showError("La categoría elegida ya no existe. Elige otra o crea una personalizada.");
+    rebuildCategorySelect("aleatoria"); readSettings(); broadcastLobby();
+    return;
+  }
+  var impostorCount=S.settings.impostors;
+  if(impostorCount>1 && inRound.length<7) impostorCount=1;
+  var picked=pickWord(S.settings.category);
+  var ids=inRound.map(function(p){ return p.id; });
+  var roles=assignRoles(ids,impostorCount);
+  S.round++;
+  S.hostRound={
+    word:picked.word, categoryKey:picked.key, categoryLabel:picked.label,
+    impostorIds:roles.impostorIds, playerIds:ids, turnOrder:roles.turnOrder,
+    currentTurn:0, votes:{}, caughtId:null, guessText:null, result:null
+  };
+  /* Reparto privado: cada móvil recibe solo lo suyo. */
+  ids.forEach(function(pid){
+    var isImp=roles.impostorIds.indexOf(pid)>=0;
+    var secret={ isImpostor:isImp, spectator:false,
+                 word:isImp?null:picked.word,
+                 categoryLabel:(isImp && !S.settings.hint)?null:picked.label };
+    if(pid==="host"){ applySecret(secret); }
+    else sendTo(pid,{type:"secret", secret:secret, round:S.round,
+                     turnOrder:roles.turnOrder, currentTurn:0, players:publicPlayers()});
+  });
+  S.turnOrder=roles.turnOrder; S.currentTurn=0; S.myVote=null;
+  renderSecret(); showScreen("secret");
+}
+function hostAdvanceTurn(){
+  if(!S.hostRound) return;
+  if(S.hostRound.currentTurn < S.hostRound.turnOrder.length){
+    S.hostRound.currentTurn++;
+    S.currentTurn=S.hostRound.currentTurn;
+    broadcast({type:"turn", currentTurn:S.currentTurn});
+    renderTurns();
+  }
+}
+function hostStartDebate(){
+  S.debateEndsAt=Date.now()+S.settings.debateSec*1000;
+  broadcast({type:"debate", endsAt:S.debateEndsAt, round:S.round});
+  renderDebate(); showScreen("debate");
+}
+function hostStartVote(){
+  if(!S.hostRound) return;
+  S.hostRound.votes={};
+  var total=voteEligibleCount();
+  broadcast({type:"voteStart", round:S.round, players:publicPlayers(), votedCount:0, voteTotal:total});
+  S.myVote=null; S.votedCount=0; S.voteTotal=total;
+  renderVote(); showScreen("vote");
+}
+function voteEligibleCount(){
+  if(!S.hostRound) return 0;
+  return S.hostRound.playerIds.filter(function(id){
+    var p=playerById(id); return p && p.connected;
+  }).length;
+}
+function hostHandleVote(voterId,targetId){
+  if(!S.hostRound || S.phase!=="vote") return;
+  if(S.hostRound.playerIds.indexOf(voterId)<0) return;
+  if(S.hostRound.playerIds.indexOf(targetId)<0 || targetId===voterId) return;
+  S.hostRound.votes[voterId]=targetId;
+  S.votedCount=Object.keys(S.hostRound.votes).length;
+  S.voteTotal=voteEligibleCount();
+  broadcast({type:"voteUpdate", votedCount:S.votedCount, voteTotal:S.voteTotal});
+  renderVoteStatus();
+  maybeFinishVote();
+}
+function maybeFinishVote(){
+  if(S.role!=="host" || S.phase!=="vote" || !S.hostRound) return;
+  var eligible=voteEligibleCount();
+  var voted=Object.keys(S.hostRound.votes).filter(function(id){
+    var p=playerById(id); return p && p.connected;
+  }).length;
+  if(eligible>0 && voted>=eligible) hostFinishVote();
+}
+function hostFinishVote(){
+  if(!S.hostRound || S.phase!=="vote") return;
+  var tally=tallyVotes(S.hostRound.votes);
+  S.hostRound.caughtId=tally.caughtId;
+  S.hostRound.tally=tally;
+  var caughtImpostor=tally.caughtId && S.hostRound.impostorIds.indexOf(tally.caughtId)>=0;
+  if(caughtImpostor){
+    S.guessEndsAt=Date.now()+45000;
+    S.caughtId=tally.caughtId;
+    broadcast({type:"guessStart", round:S.round, caughtId:S.caughtId, endsAt:S.guessEndsAt, players:publicPlayers()});
+    renderGuess(); showScreen("guess");
+  } else {
+    hostResolve(null);
+  }
+}
+function hostHandleGuess(playerId,text){
+  if(!S.hostRound || S.phase!=="guess") return;
+  if(playerId!==S.hostRound.caughtId) return;
+  hostResolve(String(text||""));
+}
+function hostResolve(guessText){
+  var hr=S.hostRound;
+  if(!hr || hr.result) return;
+  var caughtImpostor=hr.caughtId && hr.impostorIds.indexOf(hr.caughtId)>=0;
+  var guessCorrect=caughtImpostor ? answerMatches(guessText,hr.word) : null;
+  var points=computePoints({playerIds:hr.playerIds,impostorIds:hr.impostorIds,
+                            votes:hr.votes,caughtId:hr.caughtId,guessCorrect:guessCorrect});
+  hr.playerIds.forEach(function(id){
+    var p=playerById(id); if(p) p.score+=(points[id]||0);
+  });
+  var outcome, detail;
+  if(!hr.caughtId){
+    outcome="¡El impostor se escapa!";
+    detail=hr.tally && hr.tally.tie
+      ? "Hubo empate en la votación y nadie fue expulsado."
+      : "Nadie fue expulsado en la votación.";
+  } else if(!caughtImpostor){
+    outcome="¡Habéis expulsado a un inocente!";
+    detail="La mayoría votó a "+playerName(hr.caughtId)+", que no era el impostor.";
+  } else if(guessCorrect){
+    outcome="¡Descubierto… pero adivinó la palabra!";
+    detail=playerName(hr.caughtId)+" era el impostor y acertó la palabra en su última oportunidad.";
+  } else {
+    outcome="¡Impostor desenmascarado!";
+    detail=playerName(hr.caughtId)+" era el impostor y no consiguió adivinar la palabra"+
+      (guessText?(" (dijo «"+guessText+"»)."):".");
+  }
+  var result={
+    round:S.round, outcome:outcome, detail:detail,
+    impostorsWin:!caughtImpostor || !!guessCorrect,
+    word:hr.word, categoryLabel:hr.categoryLabel,
+    impostorIds:hr.impostorIds, caughtId:hr.caughtId,
+    votes:hr.votes, points:points, guessText:guessText||null,
+    guessCorrect:guessCorrect, players:publicPlayers()
+  };
+  hr.result=result;
+  broadcast({type:"result", result:result});
+  applyResult(result);
+}
+function hostNewRound(){
+  S.hostRound=null; S.secret=null; S.myVote=null; S.result=null;
+  broadcast({type:"lobby", players:publicPlayers(), settings:S.settings, round:S.round});
+  renderLobby(); showScreen("lobby");
+}
+function sendPhaseStateTo(playerId){
+  var hr=S.hostRound; if(!hr) return;
+  var inRound=hr.playerIds.indexOf(playerId)>=0;
+  var isImp=hr.impostorIds.indexOf(playerId)>=0;
+  var secret=inRound
+    ? {isImpostor:isImp,spectator:false,word:isImp?null:hr.word,
+       categoryLabel:(isImp && !S.settings.hint)?null:hr.categoryLabel}
+    : {isImpostor:false,spectator:true,word:null,categoryLabel:null};
+  if(S.phase==="secret"){
+    sendTo(playerId,{type:"secret",secret:secret,round:S.round,
+                     turnOrder:hr.turnOrder,currentTurn:hr.currentTurn,players:publicPlayers()});
+  } else if(S.phase==="debate"){
+    sendTo(playerId,{type:"secret",secret:secret,round:S.round,
+                     turnOrder:hr.turnOrder,currentTurn:hr.currentTurn,players:publicPlayers(),silent:true});
+    sendTo(playerId,{type:"debate",endsAt:S.debateEndsAt,round:S.round});
+  } else if(S.phase==="vote"){
+    sendTo(playerId,{type:"secret",secret:secret,round:S.round,
+                     turnOrder:hr.turnOrder,currentTurn:hr.currentTurn,players:publicPlayers(),silent:true});
+    sendTo(playerId,{type:"voteStart",round:S.round,players:publicPlayers(),
+                     votedCount:Object.keys(hr.votes).length,voteTotal:voteEligibleCount(),
+                     yourVote:hr.votes[playerId]||null});
+  } else if(S.phase==="guess"){
+    sendTo(playerId,{type:"secret",secret:secret,round:S.round,
+                     turnOrder:hr.turnOrder,currentTurn:hr.currentTurn,players:publicPlayers(),silent:true});
+    sendTo(playerId,{type:"guessStart",round:S.round,caughtId:hr.caughtId,endsAt:S.guessEndsAt,players:publicPlayers()});
+  } else if(S.phase==="result" && hr.result){
+    sendTo(playerId,{type:"result",result:hr.result});
+  }
+}
+
+/* ================= Invitado ================= */
+function joinRoom(code,name,isReconnect){
+  clearError();
+  S.role="guest"; S.myName=name; S.code=code; S.joining=true; S.welcomed=false;
+  var btn=$("btn-join");
+  if(!isReconnect){ btn.disabled=true; btn.textContent="Conectando…"; }
+  startJoin(code,name,isReconnect,btn);
+}
+/* Entrada con dos vías: primero PeerJS (con un reintento si su servidor
+   da "server-error"); si esa vía no consigue entrar, se prueba la vía
+   MQTT broker a broker. Solo se muestra error si fallan todas. */
+function startJoin(code,name,isReconnect,btn){
+  var settled=false, retryTimer=null, attemptTimer=null;
+  function clearTimers(){
+    if(retryTimer) clearInterval(retryTimer);
+    if(attemptTimer) clearTimeout(attemptTimer);
+    retryTimer=null; attemptTimer=null;
+  }
+  function fail(message){
+    if(settled) return;
+    settled=true; clearTimers(); S.joining=false;
+    btn.disabled=false; btn.textContent="Unirme a la sala";
+    destroyPeer(); S.role=null;
+    showError(message);
+  }
+  function attachConn(conn,onCloseBeforeWelcome){
+    S.conn=conn;
+    var sendJoin=function(){ safeSend(conn,{type:"join",name:name}); };
+    conn.on("open",sendJoin);
+    /* Reenviar el "join" hasta que el anfitrión confirme: si el primer
+       mensaje se pierde por el camino, la entrada no se queda colgada.
+       El anfitrión responde a los reintentos sin duplicar al jugador. */
+    if(retryTimer) clearInterval(retryTimer);
+    retryTimer=setInterval(function(){ if(!settled) sendJoin(); },2500);
+    conn.on("data",function(msg){
+      if(msg && (msg.type==="welcome" || msg.type==="joinError")){
+        settled=true; clearTimers();
+      }
+      guestOnMessage(msg);
+    });
+    conn.on("close",function(){
+      if(!settled) onCloseBeforeWelcome();
+      else if(S.role==="guest" && S.phase!=="home"){
+        $("conn-banner-text").textContent="Se ha perdido la conexión con la sala "+S.code+".";
+        $("conn-banner").classList.add("show");
+      }
+    });
+    conn.on("error",function(){
+      if(settled && S.role==="guest" && S.phase!=="home")
+        $("conn-banner").classList.add("show");
+    });
+  }
+  function attemptPeer(n){
+    if(settled) return;
+    if(!isReconnect)
+      btn.textContent=n>1 ? "Reintentando la conexión…" : "Conectando…";
+    ensurePeerLoaded(function(ok){
+      if(settled) return;
+      if(!ok || typeof Peer==="undefined"){ attemptMqtt(0); return; }
+      var peer;
+      try{ peer=new Peer(PEER_CONFIG); }
+      catch(e){ attemptMqtt(0); return; }
+      S.peer=peer;
+      var done=false;
+      function teardown(){
+        if(attemptTimer) clearTimeout(attemptTimer);
+        if(retryTimer) clearInterval(retryTimer);
+        retryTimer=null;
+        try{ if(S.conn) S.conn.close(); }catch(e){}
+        S.conn=null;
+        try{ peer.destroy(); }catch(e){}
+        if(S.peer===peer) S.peer=null;
+      }
+      function nextVia(){
+        if(done || settled) return;
+        done=true; teardown(); attemptMqtt(0);
+      }
+      attemptTimer=setTimeout(nextVia,10000);
+      peer.on("open",function(){
+        if(done || settled) return;
+        var conn=peer.connect(PEER_PREFIX+code.toLowerCase(),{reliable:true});
+        attachConn(conn,nextVia);
+      });
+      peer.on("error",function(err){
+        if(done || settled) return;
+        var type=err && err.type;
+        if(type==="browser-incompatible"){
+          done=true;
+          fail("Este navegador no permite la conexión directa entre móviles que usa el juego. Prueba con Safari o Chrome actualizados.");
+          return;
+        }
+        if((type==="server-error" || type==="network" ||
+            type==="socket-error" || type==="socket-closed") && n<2){
+          /* El servidor de PeerJS no responde: un reintento y, si sigue
+             fallando, la vía alternativa. Nunca error a la primera. */
+          done=true; teardown();
+          setTimeout(function(){ attemptPeer(n+1); },900);
+          return;
+        }
+        /* peer-unavailable y demás: el anfitrión puede estar solo en la
+           vía alternativa, así que se prueba antes de rendirse. */
+        nextVia();
+      });
+      peer.on("disconnected",function(){
+        if(S.welcomed && S.peer===peer && !peer.destroyed){
+          try{ peer.reconnect(); }catch(e){}
+        }
+      });
+    });
+  }
+  function attemptMqtt(i){
+    if(settled) return;
+    if(i>=MQTT_BROKERS.length){
+      fail("No se ha podido conectar con la sala "+code+" por ninguna vía. Comprueba el código, que el anfitrión tenga la página abierta y en primer plano en su móvil (sin cambiar de app) y tu conexión a internet. Si estás probando tú solo desde una ventana privada del mismo móvil, el anfitrión queda en segundo plano y no puede aceptar la entrada: prueba desde otro móvil.");
+      return;
+    }
+    if(!isReconnect) btn.textContent="Probando otra vía de conexión…";
+    ensureMqttLoaded(function(ok){
+      if(settled) return;
+      if(!ok){ attemptMqtt(MQTT_BROKERS.length); return; }
+      var guestKey=randId(12);
+      var client;
+      try{
+        client=mqtt.connect(MQTT_BROKERS[i],{clientId:"imp-g-"+guestKey,
+          clean:true,connectTimeout:7000,reconnectPeriod:0,keepalive:30});
+      }catch(e){ attemptMqtt(i+1); return; }
+      S.mqttClient=client;
+      var pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
+      var conn=makeRtcConn(pc,pc.createDataChannel("game"));
+      var session={pc:pc,remoteSet:false,pendingIce:[]};
+      var offerSent=false, iceBuffer=[], done=false;
+      function nextBroker(){
+        if(done || settled) return;
+        done=true;
+        if(attemptTimer) clearTimeout(attemptTimer);
+        if(retryTimer) clearInterval(retryTimer);
+        retryTimer=null;
+        try{ conn.close(); }catch(e){}
+        try{ client.end(true); }catch(e){}
+        if(S.conn===conn) S.conn=null;
+        if(S.mqttClient===client) S.mqttClient=null;
+        attemptMqtt(i+1);
+      }
+      attemptTimer=setTimeout(nextBroker,7000);
+      attachConn(conn,nextBroker);
+      pc.onicecandidate=function(ev){
+        if(!ev.candidate) return;
+        var cand=ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate;
+        /* Esperar a que salga la oferta: si un candidato llegara antes,
+           el anfitrión aún no tendría sesión donde guardarlo. */
+        if(!offerSent){ iceBuffer.push(cand); return; }
+        publishSignal(client,signalTopic(code,"host"),
+          {v:1,from:guestKey,kind:"ice",candidate:cand});
+      };
+      client.on("connect",function(){
+        client.subscribe(signalTopic(code,"g/"+guestKey),{qos:1},function(err){
+          if(err || done || settled) return;
+          pc.createOffer().then(function(offer){
+            return pc.setLocalDescription(offer);
+          }).then(function(){
+            publishSignal(client,signalTopic(code,"host"),
+              {v:1,from:guestKey,kind:"offer",
+               sdp:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
+            offerSent=true;
+            iceBuffer.forEach(function(cand){
+              publishSignal(client,signalTopic(code,"host"),
+                {v:1,from:guestKey,kind:"ice",candidate:cand});
+            });
+            iceBuffer=[];
+          }).catch(function(){ nextBroker(); });
+        });
+      });
+      client.on("message",function(topic,payload){
+        var msg;
+        try{ msg=JSON.parse(payload.toString()); }catch(e){ return; }
+        if(!msg) return;
+        if(msg.kind==="answer" && msg.sdp){
+          pc.setRemoteDescription(msg.sdp).then(function(){
+            session.remoteSet=true;
+            session.pendingIce.forEach(function(c){ addRemoteIce(session,c); });
+            session.pendingIce=[];
+          }).catch(function(){});
+        } else if(msg.kind==="ice"){
+          addRemoteIce(session,msg.candidate);
+        }
+      });
+      /* Si el broker se cae antes de abrir el canal, siguiente broker.
+         Si el canal ya abrió, el broker ya no hace falta. */
+      client.on("error",function(){ if(!settled && !conn.open) nextBroker(); });
+      client.on("close",function(){ if(!settled && !conn.open) nextBroker(); });
+    });
+  }
+  attemptPeer(1);
+}
+function guestOnMessage(msg){
+  if(!msg || !msg.type) return;
+  var btn=$("btn-join");
+  switch(msg.type){
+    case "welcome":
+      if(S.welcomed && msg.playerId===S.myId) break; /* welcome repetido por un reintento */
+      S.welcomed=true;
+      S.myId=msg.playerId; S.code=msg.code; S.players=msg.players;
+      S.settings=msg.settings; S.round=msg.round||0; S.joining=false;
+      btn.disabled=false; btn.textContent="Unirme a la sala";
+      $("conn-banner").classList.remove("show");
+      var renamedFrom=(msg.renamed && msg.yourName && msg.yourName!==S.myName) ? S.myName : null;
+      if(msg.yourName) S.myName=msg.yourName;
+      renderLobby(); showScreen("lobby");
+      if(renamedFrom) showInfo("Ya había un «"+renamedFrom+"» en la sala, así que has entrado como «"+msg.yourName+"».");
+      break;
+    case "joinError":
+      btn.disabled=false; btn.textContent="Unirme a la sala";
+      showError(msg.message||"No has podido entrar en la sala.");
+      destroyPeer(); S.role=null; showScreen("home");
+      break;
+    case "lobby":
+      S.players=msg.players; S.settings=msg.settings; S.round=msg.round||S.round;
+      S.secret=null; S.myVote=null; S.result=null;
+      renderLobby();
+      if(S.phase!=="lobby") showScreen("lobby");
+      break;
+    case "secret":
+      S.secret=msg.secret; S.round=msg.round; S.turnOrder=msg.turnOrder;
+      S.currentTurn=msg.currentTurn||0;
+      if(msg.players) S.players=msg.players;
+      S.myVote=null;
+      renderSecret();
+      if(!msg.silent) showScreen("secret");
+      break;
+    case "turn":
+      S.currentTurn=msg.currentTurn; renderTurns();
+      break;
+    case "debate":
+      S.debateEndsAt=msg.endsAt; S.round=msg.round;
+      renderDebate(); showScreen("debate");
+      break;
+    case "voteStart":
+      S.round=msg.round; if(msg.players) S.players=msg.players;
+      S.votedCount=msg.votedCount||0; S.voteTotal=msg.voteTotal||0;
+      S.myVote=msg.yourVote||null;
+      renderVote(); showScreen("vote");
+      break;
+    case "voteUpdate":
+      S.votedCount=msg.votedCount; S.voteTotal=msg.voteTotal;
+      renderVoteStatus();
+      break;
+    case "guessStart":
+      S.round=msg.round; S.caughtId=msg.caughtId; S.guessEndsAt=msg.endsAt;
+      if(msg.players) S.players=msg.players;
+      renderGuess(); showScreen("guess");
+      break;
+    case "result":
+      applyResult(msg.result);
+      break;
+    case "roomClosed":
+      showError("El anfitrión ha cerrado la sala.");
+      leaveRoom(false);
+      break;
+  }
+}
+
+/* ================= Render ================= */
+function renderLobby(){
+  $("lobby-code").textContent=S.code||"·····";
+  var isHost=S.role==="host";
+  $("settings-host").classList.toggle("hidden",!isHost);
+  $("settings-guest").classList.toggle("hidden",isHost);
+  var list=$("lobby-players"); list.innerHTML="";
+  var anyScore=S.players.some(function(p){ return p.score>0; });
+  S.players.forEach(function(p){ list.appendChild(playerLi(p,{score:anyScore})); });
+  var connected=S.players.filter(function(p){ return p.connected; }).length;
+  $("player-count").textContent=connected;
+  $("lobby-waiting").textContent = connected<3
+    ? "Esperando jugadores… hacen falta al menos 3 para empezar."
+    : (isHost ? "Cuando estéis todos, empieza la ronda." : "");
+  if(isHost){
+    updateCustomButtons();
+    var startBtn=$("btn-start");
+    startBtn.disabled=connected<3;
+    $("start-hint").textContent = connected<3
+      ? "Faltan "+(3-connected)+" jugador(es) para poder empezar."
+      : (S.settings.impostors>1 && connected<7
+          ? "Con menos de 7 jugadores habrá 1 impostor."
+          : "");
+    $("btn-reset-scores").classList.toggle("hidden",!anyScore);
+  } else {
+    var catLabel=S.settings.category==="aleatoria"?"Aleatoria"
+      :isCustomKey(S.settings.category)
+        ?("★ "+(S.settings.customLabel||"Personalizada")+
+          (S.settings.customCount?" ("+S.settings.customCount+" palabras)":""))
+        :(CATEGORIES[S.settings.category]||{}).label||S.settings.category;
+    $("settings-summary").innerHTML=
+      "Categoría: <b>"+esc(catLabel)+"</b><br>"+
+      "Impostores: <b>"+S.settings.impostors+"</b><br>"+
+      "Debate: <b>"+Math.round(S.settings.debateSec/60)+" min</b><br>"+
+      "Pista de categoría para el impostor: <b>"+(S.settings.hint?"sí":"no")+"</b>";
+  }
+}
+var secretRevealed=false;
+function applySecret(secret){ S.secret=secret; }
+function renderSecret(){
+  secretRevealed=false;
+  $("secret-round-tag").textContent="Ronda "+S.round+" · Tu secreto";
+  paintSecretCard();
+  renderTurns();
+  var isHost=S.role==="host";
+  $("secret-host-controls").classList.toggle("hidden",!isHost);
+  $("secret-waiting").classList.toggle("hidden",isHost);
+}
+function paintSecretCard(){
+  var card=$("secret-card"), sec=S.secret;
+  card.classList.toggle("impostor",!!(sec&&sec.isImpostor&&secretRevealed));
+  if(!sec){ card.innerHTML='<div class="big">…</div>'; return; }
+  if(sec.spectator){
+    card.innerHTML='<div class="cat">Ronda en curso</div><div class="big">Eres espectador</div>'+
+      '<div class="small">Has entrado con la ronda empezada: juegas en la siguiente. ¡No digas nada!</div>';
+    return;
+  }
+  if(!secretRevealed){
+    card.innerHTML='<svg class="eye" viewBox="0 0 64 40" aria-hidden="true"><path d="M2 20 Q32 -6 62 20 Q32 46 2 20 Z" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="20" r="8" fill="#fff"/></svg>'+
+      '<div class="big">Toca para ver tu secreto</div>'+
+      '<div class="small">Asegúrate de que nadie mira tu pantalla</div>';
+    return;
+  }
+  if(sec.isImpostor){
+    card.innerHTML='<div class="cat">Shhh…</div><div class="big">Eres el impostor</div>'+
+      (sec.categoryLabel
+        ? '<div class="small">La palabra es de la categoría: <b>'+esc(sec.categoryLabel)+'</b></div>'
+        : '<div class="small">No sabes ni la palabra ni la categoría.</div>')+
+      '<div class="small">Escucha las pistas, disimula y trata de adivinarla.</div>';
+  } else {
+    card.innerHTML='<div class="cat">'+esc(sec.categoryLabel||"")+'</div>'+
+      '<div class="big">'+esc(sec.word)+'</div>'+
+      '<div class="small">Da una pista sin decir la palabra… y caza al impostor.</div>';
+  }
+}
+function renderTurns(){
+  var list=$("turn-list"); list.innerHTML="";
+  S.turnOrder.forEach(function(pid,i){
+    var li=document.createElement("li");
+    if(i<S.currentTurn) li.className="done";
+    else if(i===S.currentTurn) li.className="current";
+    var p=playerById(pid);
+    li.innerHTML='<span class="num">'+(i+1)+'</span><span class="who">'+esc(p?p.name:"—")+
+      (pid===S.myId?" (tú)":"")+'</span>'+
+      (i===S.currentTurn?'<span class="tag">Su pista</span>':"")+
+      (p&&!p.connected?'<span class="tag off">Desconectado</span>':"");
+    list.appendChild(li);
+  });
+  if(S.role==="host"){
+    $("btn-next-turn").disabled=S.currentTurn>=S.turnOrder.length;
+    $("btn-next-turn").textContent=S.currentTurn>=S.turnOrder.length
+      ? "Todos han hablado" : "Siguiente turno";
+  }
+}
+function secretPeekText(){
+  var sec=S.secret;
+  if(!sec) return "Sin secreto";
+  if(sec.spectator) return "Espectador esta ronda";
+  if(sec.isImpostor) return "Eres el impostor"+(sec.categoryLabel?" · Categoría: "+sec.categoryLabel:"");
+  return "Tu palabra: "+sec.word;
+}
+function renderDebate(){
+  $("debate-round-tag").textContent="Ronda "+S.round+" · Debate";
+  var isHost=S.role==="host";
+  $("debate-host-controls").classList.toggle("hidden",!isHost);
+  $("debate-waiting").classList.toggle("hidden",isHost);
+  updateTimers();
+}
+var selectedVote=null;
+function renderVote(){
+  $("vote-round-tag").textContent="Ronda "+S.round+" · Votación";
+  selectedVote=S.myVote;
+  var grid=$("vote-options"); grid.innerHTML="";
+  var spectator=S.secret&&S.secret.spectator;
+  var candidates=S.players.filter(function(p){ return p.id!==S.myId; });
+  /* En la votación solo aparecen quienes juegan la ronda: el anfitrión manda la
+     lista completa, pero los espectadores entraron después; se distinguen porque
+     no están en el orden de turnos. */
+  if(S.turnOrder.length){
+    candidates=candidates.filter(function(p){ return S.turnOrder.indexOf(p.id)>=0; });
+  }
+  candidates.forEach(function(p){
+    var b=document.createElement("button");
+    b.type="button"; b.className="vote-opt"+(selectedVote===p.id?" selected":"");
+    b.disabled=!!spectator;
+    var initial=(p.name||"?").trim().charAt(0).toUpperCase();
+    b.innerHTML='<span class="avatar" style="background:'+avatarColor(p.id)+'">'+esc(initial)+'</span>'+
+      '<span class="who">'+esc(p.name)+'</span>'+
+      (!p.connected?'<span class="tag off">Desconectado</span>':"");
+    b.addEventListener("click",function(){
+      selectedVote=p.id;
+      Array.prototype.forEach.call(grid.children,function(el){ el.classList.remove("selected"); });
+      b.classList.add("selected");
+      $("btn-vote").disabled=false;
+      $("btn-vote").textContent=S.myVote?("Cambiar mi voto a "+p.name):("Votar a "+p.name);
+    });
+    grid.appendChild(b);
+  });
+  var voteBtn=$("btn-vote");
+  voteBtn.disabled=!selectedVote||!!spectator;
+  voteBtn.textContent=spectator?"Eres espectador esta ronda"
+    :(S.myVote?("Tu voto: "+playerName(S.myVote)):"Elige a un sospechoso");
+  $("vote-host-controls").classList.toggle("hidden",S.role!=="host");
+  renderVoteStatus();
+}
+function renderVoteStatus(){
+  var el=$("vote-status");
+  if(!el) return;
+  el.textContent="Han votado "+S.votedCount+" de "+S.voteTotal+" jugadores."+
+    (S.myVote?" Tu voto está registrado.":"");
+}
+function renderGuess(){
+  $("guess-round-tag").textContent="Ronda "+S.round+" · Última oportunidad";
+  var iAmCaught=S.myId===S.caughtId;
+  $("guess-title").textContent=iAmCaught?"¡Te han descubierto!":"¡Impostor descubierto!";
+  $("guess-sub").textContent=iAmCaught
+    ? "Eras el impostor. Si adivinas la palabra secreta, te llevas la ronda."
+    : playerName(S.caughtId)+" era el impostor. Si adivina la palabra, se lleva la ronda.";
+  $("guess-form").classList.toggle("hidden",!iAmCaught);
+  $("guess-waiting").classList.toggle("hidden",iAmCaught);
+  $("guess-waiting-text").textContent="Esperando el intento de "+playerName(S.caughtId)+"…";
+  $("guess-host-controls").classList.toggle("hidden",S.role!=="host");
+  $("guess-input").value="";
+  updateTimers();
+  if(iAmCaught) setTimeout(function(){ $("guess-input").focus(); },150);
+}
+function applyResult(result){
+  S.result=result; S.players=result.players;
+  $("result-round-tag").textContent="Ronda "+result.round+" · Resultado";
+  var out=$("result-outcome");
+  out.textContent=result.outcome;
+  var iAmImpostor=result.impostorIds.indexOf(S.myId)>=0;
+  var iWon=iAmImpostor?result.impostorsWin:!result.impostorsWin;
+  var spectator=S.secret&&S.secret.spectator;
+  out.className="outcome "+(spectator?"":(iWon?"good":"bad"));
+  $("result-detail").textContent=result.detail+
+    " El impostor era: "+result.impostorIds.map(playerName).join(" y ")+".";
+  $("result-word").textContent=result.word;
+  $("result-category").textContent="Categoría: "+result.categoryLabel;
+  var votesUl=$("result-votes"); votesUl.innerHTML="";
+  var voterIds=Object.keys(result.votes||{});
+  if(voterIds.length===0){
+    votesUl.innerHTML="<li><span>Nadie votó</span></li>";
+  }
+  voterIds.forEach(function(voter){
+    var li=document.createElement("li");
+    var target=result.votes[voter];
+    var correct=result.impostorIds.indexOf(target)>=0;
+    li.innerHTML="<span>"+esc(playerName(voter))+" → "+esc(playerName(target))+
+      (correct?" ✓":"")+"</span>"+
+      '<span class="pts">'+(correct?"acertó":"falló")+"</span>";
+    votesUl.appendChild(li);
+  });
+  var ptsUl=$("result-points"); ptsUl.innerHTML="";
+  Object.keys(result.points).sort(function(a,b){ return result.points[b]-result.points[a]; })
+    .forEach(function(id){
+      var li=document.createElement("li");
+      li.innerHTML="<span>"+esc(playerName(id))+
+        (result.impostorIds.indexOf(id)>=0?" (impostor)":"")+
+        (id===S.myId?" (tú)":"")+'</span><span class="pts">+'+result.points[id]+"</span>";
+      ptsUl.appendChild(li);
+    });
+  var scoresUl=$("result-scores"); scoresUl.innerHTML="";
+  S.players.slice().sort(function(a,b){ return b.score-a.score; })
+    .forEach(function(p){ scoresUl.appendChild(playerLi(p,{score:true})); });
+  var isHost=S.role==="host";
+  $("result-host-controls").classList.toggle("hidden",!isHost);
+  $("result-waiting").classList.toggle("hidden",isHost);
+  showScreen("result");
+}
+
+/* ================= Temporizadores ================= */
+function updateTimers(){
+  if(S.phase==="debate"){
+    var left=S.debateEndsAt-Date.now();
+    var el=$("debate-timer");
+    el.textContent=fmtTime(left);
+    el.classList.toggle("low",left<15000);
+    if(left<=0 && S.role==="host") hostStartVote();
+  }
+  if(S.phase==="guess"){
+    var gleft=S.guessEndsAt-Date.now();
+    var gel=$("guess-timer");
+    gel.textContent=fmtTime(gleft);
+    gel.classList.toggle("low",gleft<10000);
+    if(gleft<=0 && S.role==="host" && S.hostRound && !S.hostRound.result) hostResolve("");
+  }
+}
+setInterval(updateTimers,250);
+
+/* ================= Eventos de interfaz ================= */
+function readSettings(){
+  var category=$("set-category").value;
+  if(category==="__new__") category=S.settings.category||"aleatoria";
+  var custom=isCustomKey(category)?customById(category.slice(7)):null;
+  S.settings={
+    category:category,
+    /* A los invitados solo les viaja el nombre y cuántas palabras hay, nunca la lista. */
+    customLabel:custom?custom.name:null,
+    customCount:custom?custom.words.length:null,
+    impostors:parseInt($("set-impostors").value,10)||1,
+    debateSec:parseInt($("set-debate").value,10)||120,
+    hint:$("set-hint").checked
+  };
+}
+function bindPeek(btnId){
+  var btn=$(btnId), original=btn.textContent;
+  var show=function(ev){ ev.preventDefault(); btn.textContent=secretPeekText(); };
+  var hide=function(){ btn.textContent=original; };
+  btn.addEventListener("pointerdown",show);
+  btn.addEventListener("pointerup",hide);
+  btn.addEventListener("pointerleave",hide);
+  btn.addEventListener("pointercancel",hide);
+  btn.addEventListener("contextmenu",function(ev){ ev.preventDefault(); });
+}
+function init(){
+  S.customCategories=loadCustomCategories();
+  rebuildCategorySelect("aleatoria");
+  bindPeek("peek-debate");
+  bindPeek("peek-vote");
+
+  $("btn-create").addEventListener("click",function(){
+    var name=$("host-name").value.trim();
+    if(!name){ showError("Escribe tu nombre para crear la sala."); $("host-name").focus(); return; }
+    createRoom(name);
+  });
+  $("host-name").addEventListener("keydown",function(e){ if(e.key==="Enter") $("btn-create").click(); });
+
+  $("btn-join").addEventListener("click",function(){
+    var code=$("join-code").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+    var name=$("join-name").value.trim();
+    if(code.length!==5){ showError("El código de sala tiene 5 caracteres. Revisa el que te han dictado."); $("join-code").focus(); return; }
+    if(!name){ showError("Escribe tu nombre para unirte."); $("join-name").focus(); return; }
+    joinRoom(code,name,false);
+  });
+  $("join-name").addEventListener("keydown",function(e){ if(e.key==="Enter") $("btn-join").click(); });
+  $("join-code").addEventListener("input",function(e){
+    e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5);
+  });
+
+  $("btn-copy-code").addEventListener("click",function(){
+    var btn=this;
+    var done=function(){ btn.textContent="¡Código copiado!"; setTimeout(function(){ btn.textContent="Copiar código"; },1800); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(S.code).then(done,function(){ showError("Tu código es "+S.code); });
+    } else { showError("Tu código es "+S.code); }
+  });
+
+  ["set-category","set-impostors","set-debate","set-hint"].forEach(function(id){
+    $(id).addEventListener("change",function(){
+      if(S.role!=="host") return;
+      if(id==="set-category" && $("set-category").value==="__new__"){
+        $("set-category").value=S.settings.category||"aleatoria";
+        updateCustomButtons();
+        openCustomModal("new",null,false);
+        return;
+      }
+      readSettings(); updateCustomButtons(); broadcastLobby();
+    });
+  });
+
+  $("btn-my-categories").addEventListener("click",function(){ openCustomModal("list",null,false); });
+  $("btn-new-category").addEventListener("click",function(){ openCustomModal("new",null,false); });
+  $("btn-edit-category").addEventListener("click",function(){
+    var v=$("set-category").value;
+    if(isCustomKey(v)) openCustomModal("edit",v.slice(7),false);
+  });
+  $("btn-custom-create").addEventListener("click",function(){ openCustomModal("new",null,true); });
+  $("btn-custom-close").addEventListener("click",closeCustomModal);
+  $("btn-custom-cancel").addEventListener("click",function(){
+    if(S.customReturnToList) openCustomModal("list",null,false);
+    else closeCustomModal();
+  });
+  $("btn-custom-save").addEventListener("click",saveCustomCategory);
+  $("btn-custom-delete").addEventListener("click",deleteCustomCategory);
+  $("custom-words").addEventListener("input",function(){ hideCustomError(); updateCustomCount(); });
+  $("custom-name").addEventListener("input",hideCustomError);
+  $("custom-name").addEventListener("keydown",function(e){ if(e.key==="Enter") $("custom-words").focus(); });
+  $("custom-modal").addEventListener("click",function(e){
+    if(e.target===$("custom-modal")) closeCustomModal();
+  });
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape" && !$("custom-modal").classList.contains("hidden")) closeCustomModal();
+  });
+  $("btn-start").addEventListener("click",function(){ readSettings(); hostStartRound(); });
+  $("btn-reset-scores").addEventListener("click",function(){
+    S.players.forEach(function(p){ p.score=0; });
+    broadcastLobby();
+  });
+  $("btn-leave-lobby").addEventListener("click",function(){ leaveRoom(true); });
+  $("btn-leave-result").addEventListener("click",function(){ leaveRoom(true); });
+
+  $("secret-card").addEventListener("click",function(){
+    if(S.secret && S.secret.spectator) return;
+    secretRevealed=!secretRevealed;
+    paintSecretCard();
+  });
+  $("btn-next-turn").addEventListener("click",hostAdvanceTurn);
+  $("btn-to-debate").addEventListener("click",hostStartDebate);
+  $("btn-to-vote").addEventListener("click",hostStartVote);
+
+  $("btn-vote").addEventListener("click",function(){
+    if(!selectedVote) return;
+    S.myVote=selectedVote;
+    if(S.role==="host") hostHandleVote("host",selectedVote);
+    else sendToHost({type:"vote",targetId:selectedVote});
+    renderVote();
+  });
+  $("btn-close-vote").addEventListener("click",function(){
+    if(S.role==="host") hostFinishVote();
+  });
+
+  var submitGuess=function(){
+    var text=$("guess-input").value.trim();
+    if(!text){ showError("Escribe una palabra antes de adivinar."); return; }
+    clearError();
+    if(S.role==="host") hostHandleGuess("host",text);
+    else sendToHost({type:"guess",text:text});
+    $("guess-form").classList.add("hidden");
+    $("guess-waiting").classList.remove("hidden");
+    $("guess-waiting-text").textContent="Respuesta enviada…";
+  };
+  $("btn-guess").addEventListener("click",submitGuess);
+  $("guess-input").addEventListener("keydown",function(e){ if(e.key==="Enter") submitGuess(); });
+  $("btn-skip-guess").addEventListener("click",function(){
+    if(S.role==="host") hostResolve("");
+  });
+
+  $("btn-new-round").addEventListener("click",function(){
+    if(S.role==="host") hostNewRound();
+  });
+
+  $("btn-reconnect").addEventListener("click",function(){
+    if(S.role!=="guest") return;
+    $("conn-banner").classList.remove("show");
+    var code=S.code, name=S.myName;
+    destroyPeer();
+    joinRoom(code,name,true);
+  });
+
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState!=="visible") return;
+    if(S.peer && S.peer.disconnected && !S.peer.destroyed){
+      try{ S.peer.reconnect(); }catch(e){}
+    }
+  });
+  window.addEventListener("beforeunload",function(){
+    if(S.role==="host") broadcast({type:"roomClosed"});
+  });
+}
+document.addEventListener("DOMContentLoaded",init);
+</script>
+</body>
+</html>
