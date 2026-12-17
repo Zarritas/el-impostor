@@ -10,18 +10,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <script>
-window.__peerFallback=function(){
-  var urls=["https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
-            "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"];
+window.__mqttFallback=function(){
+  var urls=["https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"];
   (function next(i){
-    if(typeof Peer!=="undefined"||i>=urls.length)return;
+    if(typeof mqtt!=="undefined"||i>=urls.length)return;
     var sc=document.createElement("script");sc.src=urls[i];
     sc.onerror=function(){next(i+1);};
     document.head.appendChild(sc);
   })(0);
 };
 </script>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="window.__peerFallback()"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" onerror="window.__mqttFallback()"></script>
 <style>
   :root{
     color-scheme: light dark;
@@ -260,7 +260,7 @@ window.__peerFallback=function(){
       <input id="join-name" type="text" maxlength="20" autocomplete="nickname" placeholder="Ej.: Marta">
       <button id="btn-join" class="btn btn-violet" type="button">Unirme a la sala</button>
     </div>
-    <p class="foot-note">Funciona entre móviles sin cuentas: los teléfonos se conectan directamente entre sí, y si un servidor de conexión falla, la página reintenta y prueba otra vía automáticamente. Hacen falta al menos 3 jugadores (con 4 o más es mucho mejor). El anfitrión debe mantener la página abierta en primer plano; para probar tú solo necesitas otro móvil, porque una ventana privada en el mismo teléfono deja al anfitrión en segundo plano.</p>
+    <p class="foot-note">Funciona entre móviles sin cuentas: los mensajes del juego viajan cifrados con el código de sala a través de servidores públicos de mensajería, y la página prueba varios a la vez hasta conectar. Hacen falta al menos 3 jugadores (con 4 o más es mucho mejor). El anfitrión debe mantener la página abierta en primer plano; para probar tú solo necesitas otro móvil, porque una ventana privada en el mismo teléfono deja al anfitrión en segundo plano.</p>
   </section>
 
   <!-- ============ SALA DE ESPERA ============ -->
@@ -565,12 +565,11 @@ window.ImpostorGame = { CATEGORIES:CATEGORIES, normalizeAnswer:normalizeAnswer,
   parseCustomWords:parseCustomWords, validateCustomCategory:validateCustomCategory };
 
 /* ================= Estado ================= */
-var PEER_PREFIX = "el-impostor-sala-";
 var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 var S = {
   role:null,            // 'host' | 'guest'
-  peer:null, conn:null, // conn = conexión con el anfitrión (invitado)
-  conns:{},             // anfitrión: playerId -> DataConnection
+  conn:null,            // invitado: canal con el anfitrión (relé MQTT)
+  conns:{},             // anfitrión: playerId -> canal con ese jugador
   code:"", myId:null, myName:"",
   players:[],           // [{id,name,isHost,connected,score}]
   settings:{ category:"aleatoria", impostors:1, debateSec:120, hint:true },
@@ -584,9 +583,14 @@ var S = {
   caughtId:null, result:null,
   // solo anfitrión:
   hostRound:null, usedWords:{}, playerSeq:0, createRetries:0, joining:false,
-  // vía alternativa de señalización (MQTT + WebRTC nativo):
-  mqttClients:[], mqttClient:null, mqttSessions:{},
-  transportReady:false, createTimeout:null
+  welcomed:false,
+  // transporte: relé MQTT sobre WebSocket seguro (sin WebRTC)
+  mqttClients:[], mqttClient:null, hostSessions:{},
+  guestKey:null, guestKeyCode:"", hostInstanceId:null,
+  seenMids:{}, roomKeyPromise:null, roomKeyCode:"",
+  heartbeatTimer:null, lastHostSeen:0, hostDeadTimer:null,
+  roomCreatedAt:0, lastRegenAt:0,
+  transportReady:false, createTimeout:null, transportGen:0
 };
 
 function $(id){ return document.getElementById(id); }
@@ -630,54 +634,35 @@ function fmtTime(ms){
   return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
 }
 
-/* ================= Red: utilidades ================= */
-/* STUN + TURN: sin TURN, muchos móviles (datos móviles, redes con NAT
-   simétrico) nunca consiguen abrir el canal directo y la entrada a la
-   sala se queda colgada aunque el código sea correcto. */
-var ICE_SERVERS=[
-  {urls:"stun:stun.l.google.com:19302"},
-  {urls:"stun:stun1.l.google.com:19302"},
-  {urls:"turn:0.peerjs.com:3478",username:"peerjs",credential:"peerjsp"},
-  {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
-  {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
-  {urls:"turn:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"}
-];
-var PEER_CONFIG={ config:{ iceServers:ICE_SERVERS }};
-var PEER_CDNS=[
-  "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
-  "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",
-  "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"
-];
-function ensurePeerLoaded(cb){
-  if(typeof Peer!=="undefined"){ cb(true); return; }
-  var i=0;
-  (function next(){
-    if(typeof Peer!=="undefined"){ cb(true); return; }
-    if(i>=PEER_CDNS.length){ cb(false); return; }
-    var sc=document.createElement("script");
-    sc.src=PEER_CDNS[i++];
-    sc.onload=function(){ if(typeof Peer!=="undefined") cb(true); else next(); };
-    sc.onerror=next;
-    document.head.appendChild(sc);
-  })();
-}
-/* Segunda vía de señalización, independiente del servidor de PeerJS:
-   si este da "server-error" (no responde), los móviles se presentan a
-   través de brokers MQTT públicos y abren el mismo canal WebRTC directo.
-   El anfitrión escucha en todos los brokers a la vez y el invitado los
-   prueba uno a uno, así coinciden aunque uno de los brokers falle.
-   Por MQTT solo viaja la presentación (SDP/ICE); el juego sigue yendo
-   directo de móvil a móvil. */
+/* ================= Red: relé MQTT =================
+   Sin WebRTC: el canal directo entre móviles no se establecía en redes
+   reales (NAT de operadoras, etc.). Todos los mensajes del juego viajan
+   por brokers MQTT públicos sobre WebSocket seguro (wss), que atraviesa
+   cualquier NAT igual que una página web normal.
+
+   El anfitrión escucha en TODOS los brokers a la vez; el invitado se
+   conecta a todos en paralelo, publica su "join" en cada uno y se queda
+   con el primero que le responda. Así coinciden aunque un broker caiga
+   o una red bloquee algún puerto.
+
+   Topics por sala:
+     el-impostor-v2/<CODIGO>/host        invitado -> anfitrión
+     el-impostor-v2/<CODIGO>/g/<guestKey> anfitrión -> ese invitado (personal)
+     el-impostor-v2/<CODIGO>/presence    latido del anfitrión (retained, sin secretos)
+   La palabra de cada jugador solo va a su topic personal, y además cada
+   mensaje va cifrado con una clave derivada del código de sala: quien
+   espíe el broker público solo ve texto cifrado. QoS 1 + id de mensaje
+   con deduplicación en ambos lados. */
 var MQTT_BROKERS=[
-  "wss://mqtt.eclipseprojects.io:443/mqtt",
   "wss://broker.emqx.io:8084/mqtt",
+  "wss://mqtt.eclipseprojects.io:443/mqtt",
   "wss://broker.hivemq.com:8884/mqtt",
   "wss://test.mosquitto.org:8081/mqtt"
 ];
 var MQTT_CDNS=[
+  "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js",
   "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js",
-  "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js",
-  "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"
+  "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"
 ];
 function mqttLoaded(){ return typeof mqtt!=="undefined" && !!mqtt.connect; }
 function ensureMqttLoaded(cb){
@@ -698,77 +683,135 @@ function randId(n){
   for(var i=0;i<n;i++) out+=chars[Math.floor(Math.random()*chars.length)];
   return out;
 }
-function signalTopic(code,suffix){ return "el-impostor-v1/"+code+"/"+suffix; }
-function publishSignal(client,topic,msg){
-  try{ client.publish(topic,JSON.stringify(msg),{qos:1}); }catch(e){}
+function msgId(){ return randId(10)+Date.now().toString(36); }
+function topicHost(code){ return "el-impostor-v2/"+code+"/host"; }
+function topicGuest(code,guestKey){ return "el-impostor-v2/"+code+"/g/"+guestKey; }
+function topicPresence(code){ return "el-impostor-v2/"+code+"/presence"; }
+function seenBefore(mid){
+  if(!mid || typeof mid!=="string") return true;
+  if(S.seenMids[mid]) return true;
+  S.seenMids[mid]=Date.now();
+  var keys=Object.keys(S.seenMids);
+  if(keys.length>800){
+    var cutoff=Date.now()-600000;
+    keys.forEach(function(k){ if(S.seenMids[k]<cutoff) delete S.seenMids[k]; });
+  }
+  return false;
 }
-/* Envuelve un RTCDataChannel con la misma interfaz que una conexión de
-   PeerJS (open/send/on), para que el resto del juego no distinga la vía. */
-function makeRtcConn(pc,dc){
-  var handlers={open:[],data:[],close:[],error:[]};
-  var closeEmitted=false;
-  var conn={
-    open:false,
-    on:function(ev,cb){
-      (handlers[ev]=handlers[ev]||[]).push(cb);
-      if(ev==="open" && conn.open) setTimeout(cb,0);
-    },
-    send:function(msg){ dc.send(JSON.stringify(msg)); },
-    close:function(){
-      try{ dc.close(); }catch(e){}
-      try{ pc.close(); }catch(e){}
-    }
+/* ---- Cifrado con el código de sala (AES-GCM, clave PBKDF2) ---- */
+function webCrypto(){
+  if(typeof crypto!=="undefined" && crypto.subtle) return crypto;
+  if(window.crypto && window.crypto.subtle) return window.crypto;
+  return null;
+}
+function roomKey(code){
+  if(S.roomKeyCode===code && S.roomKeyPromise) return S.roomKeyPromise;
+  S.roomKeyCode=code;
+  var wc=webCrypto();
+  if(!wc){ S.roomKeyPromise=Promise.resolve(null); return S.roomKeyPromise; }
+  var enc=new TextEncoder();
+  S.roomKeyPromise=wc.subtle.importKey("raw",
+      enc.encode("el-impostor-v2:"+code),"PBKDF2",false,["deriveKey"])
+    .then(function(base){
+      return wc.subtle.deriveKey(
+        {name:"PBKDF2",salt:enc.encode("el-impostor-sala-v2"),
+         iterations:210000,hash:"SHA-256"},
+        base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+    })
+    .catch(function(){ return null; });
+  return S.roomKeyPromise;
+}
+function b64encode(bytes){
+  var bin="";
+  for(var i=0;i<bytes.length;i+=8192)
+    bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+  return btoa(bin);
+}
+function b64decode(str){
+  var bin=atob(str), bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+function encryptEnvelope(from,msg,code){
+  var env={v:2,mid:msgId(),from:from};
+  return roomKey(code).then(function(key){
+    if(!key){ env.msg=msg; return JSON.stringify(env); }
+    var wc=webCrypto();
+    var iv=new Uint8Array(12);
+    wc.getRandomValues(iv);
+    return wc.subtle.encrypt({name:"AES-GCM",iv:iv},key,
+        new TextEncoder().encode(JSON.stringify(msg)))
+      .then(function(ct){
+        var all=new Uint8Array(iv.length+ct.byteLength);
+        all.set(iv,0); all.set(new Uint8Array(ct),iv.length);
+        env.enc=b64encode(all);
+        return JSON.stringify(env);
+      });
+  }).catch(function(){ env.msg=msg; delete env.enc; return JSON.stringify(env); });
+}
+function decryptEnvelope(env,code){
+  if(!env || typeof env!=="object") return Promise.resolve(null);
+  if(env.msg && typeof env.msg==="object") return Promise.resolve(env.msg);
+  if(!env.enc) return Promise.resolve(null);
+  return roomKey(code).then(function(key){
+    if(!key) return null;
+    var all=b64decode(env.enc);
+    return webCrypto().subtle.decrypt(
+      {name:"AES-GCM",iv:all.subarray(0,12)},key,all.subarray(12));
+  }).then(function(pt){
+    if(!pt) return null;
+    return JSON.parse(new TextDecoder().decode(pt));
+  }).catch(function(){ return null; });
+}
+function publishEnvelope(client,topic,from,msg,code){
+  if(!client) return Promise.resolve();
+  return encryptEnvelope(from,msg,code||S.code).then(function(payload){
+    try{ client.publish(topic,payload,{qos:1}); }catch(e){}
+  });
+}
+/* Canal con cola: los envíos salen en orden aunque el cifrado sea async. */
+function makeQueuedConn(sendFn){
+  var conn={ open:true, __queue:Promise.resolve() };
+  conn.send=function(msg){
+    conn.__queue=conn.__queue.then(function(){ return sendFn(msg); })
+      .catch(function(){});
+    return conn.__queue;
   };
-  function emit(ev,arg){
-    (handlers[ev]||[]).slice().forEach(function(cb){ try{ cb(arg); }catch(e){} });
-  }
-  function emitClose(){
-    if(closeEmitted) return;
-    closeEmitted=true; conn.open=false; emit("close");
-  }
-  dc.onopen=function(){ conn.open=true; emit("open"); };
-  dc.onmessage=function(ev){
-    var msg; try{ msg=JSON.parse(ev.data); }catch(e){ return; }
-    emit("data",msg);
-  };
-  dc.onclose=emitClose;
-  dc.onerror=function(err){ emit("error",err); };
-  pc.onconnectionstatechange=function(){
-    if(pc.connectionState==="failed" || pc.connectionState==="closed") emitClose();
+  conn.close=function(){ conn.open=false; };
+  return conn;
+}
+function makeHostConn(session){
+  var conn=makeQueuedConn(function(msg){
+    return publishEnvelope(session.client,
+      topicGuest(S.code,session.guestKey),"host",msg,S.code);
+  });
+  /* Responder por el mismo broker por el que llegó el join (el invitado
+     prueba varios en paralelo y se queda con el primero que responde). */
+  conn.sendVia=function(client,msg){
+    conn.__queue=conn.__queue.then(function(){
+      return publishEnvelope(client,
+        topicGuest(S.code,session.guestKey),"host",msg,S.code);
+    }).catch(function(){});
+    return conn.__queue;
   };
   return conn;
 }
-function addRemoteIce(session,candidate){
-  if(!candidate) return;
-  if(!session.remoteSet){ session.pendingIce.push(candidate); return; }
-  try{
-    var p=session.pc.addIceCandidate(candidate);
-    if(p && p.catch) p.catch(function(){});
-  }catch(e){}
+function makeGuestConn(client,code,guestKey){
+  return makeQueuedConn(function(msg){
+    return publishEnvelope(client,topicHost(code),guestKey,msg,code);
+  });
 }
-/* Envía sin perder mensajes: si el canal aún no ha abierto en este lado
-   (pasa al responder al "join": el invitado ya puede enviar pero el
-   anfitrión todavía no marca la conexión como abierta), el mensaje se
-   encola y sale en cuanto abre, en vez de descartarse en silencio. */
 function safeSend(conn,msg){
-  if(!conn) return;
-  if(conn.open){ try{ conn.send(msg); }catch(e){} return; }
-  conn.__pending=conn.__pending||[];
-  conn.__pending.push(msg);
-  if(!conn.__pendingHook){
-    conn.__pendingHook=true;
-    conn.on("open",function(){
-      var queued=conn.__pending||[];
-      conn.__pending=[];
-      queued.forEach(function(m){ try{ conn.send(m); }catch(e){} });
-    });
-  }
+  if(!conn) return Promise.resolve();
+  try{ return conn.send(msg); }catch(e){ return Promise.resolve(); }
 }
 function broadcast(msg){
-  Object.keys(S.conns).forEach(function(pid){ safeSend(S.conns[pid],msg); });
+  return Promise.all(Object.keys(S.conns).map(function(pid){
+    return safeSend(S.conns[pid],msg);
+  }));
 }
-function sendTo(playerId, msg){ safeSend(S.conns[playerId],msg); }
-function sendToHost(msg){ safeSend(S.conn,msg); }
+function sendTo(playerId,msg){ return safeSend(S.conns[playerId],msg); }
+function sendToHost(msg){ return safeSend(S.conn,msg); }
 function publicPlayers(){
   return S.players.map(function(p){
     return {id:p.id,name:p.name,isHost:p.isHost,connected:p.connected,score:p.score};
@@ -778,37 +821,95 @@ function broadcastLobby(){
   broadcast({type:"lobby", players:publicPlayers(), settings:S.settings, round:S.round});
   renderLobby();
 }
-function stopHostMqtt(){
-  S.mqttClients.forEach(function(c){ try{ c.end(true); }catch(e){} });
-  S.mqttClients=[];
-  Object.keys(S.mqttSessions).forEach(function(k){
-    try{ S.mqttSessions[k].pc.close(); }catch(e){}
-  });
-  S.mqttSessions={};
+function publishPresence(client,alive){
+  if(!client) return;
+  var code=client.__roomCode||S.code;
+  try{
+    client.publish(topicPresence(code),JSON.stringify(
+      {v:2,kind:"presence",alive:!!alive,ts:Date.now(),
+       host:client.__hostInstanceId||S.hostInstanceId,code:code}),
+      {qos:1,retain:true});
+  }catch(e){}
 }
-function destroyPeer(){
-  try{ if(S.conn) S.conn.close(); }catch(e){}
-  Object.keys(S.conns).forEach(function(k){ try{ S.conns[k].close(); }catch(e){} });
-  try{ if(S.peer) S.peer.destroy(); }catch(e){}
-  if(S.mqttClient){ try{ S.mqttClient.end(true); }catch(e){} }
-  stopHostMqtt();
-  if(S.createTimeout){ clearTimeout(S.createTimeout); S.createTimeout=null; }
-  S.peer=null; S.conn=null; S.conns={}; S.mqttClient=null; S.transportReady=false;
+function stopHeartbeat(){
+  if(S.heartbeatTimer){ clearInterval(S.heartbeatTimer); S.heartbeatTimer=null; }
+}
+function startHeartbeat(){
+  stopHeartbeat();
+  S.heartbeatTimer=setInterval(function(){
+    if(S.role==="host"){
+      S.mqttClients.forEach(function(c){ if(c.connected) publishPresence(c,true); });
+      var now=Date.now(), changed=false;
+      Object.keys(S.hostSessions).forEach(function(k){
+        var session=S.hostSessions[k];
+        var pid=session.conn && session.conn.__playerId;
+        var p=pid?playerById(pid):null;
+        if(p && p.connected && now-session.lastSeen>35000){
+          p.connected=false; changed=true;
+        }
+      });
+      if(changed){ broadcastLobby(); maybeFinishVote(); }
+    } else if(S.role==="guest" && S.welcomed){
+      sendToHost({type:"heartbeat"});
+      if(S.phase!=="home" && S.lastHostSeen &&
+         Date.now()-S.lastHostSeen>35000){
+        $("conn-banner-text").textContent=
+          "Se ha perdido el contacto con la sala "+S.code+".";
+        $("conn-banner").classList.add("show");
+      }
+    }
+  },10000);
+}
+function stopHostMqtt(clients,publishDead){
+  var list=clients||S.mqttClients;
+  if(list===S.mqttClients) S.mqttClients=[];
+  list.forEach(function(c){
+    if(publishDead && c.connected) publishPresence(c,false);
+    try{ c.end(); }catch(e){}
+  });
+}
+function destroyTransport(captured){
+  var hostClients=captured?captured.hostClients:S.mqttClients;
+  var guestClient=captured?captured.guestClient:S.mqttClient;
+  if(S.mqttClients===hostClients) S.mqttClients=[];
+  if(S.mqttClient===guestClient){ S.mqttClient=null; S.conn=null; }
+  if(!captured){ S.conns={}; S.hostSessions={}; }
+  var isCurrent=!captured ||
+    (S.mqttClients===hostClients && S.mqttClient===guestClient);
+  if(isCurrent){
+    stopHeartbeat();
+    if(S.createTimeout){ clearTimeout(S.createTimeout); S.createTimeout=null; }
+    if(S.hostDeadTimer){ clearTimeout(S.hostDeadTimer); S.hostDeadTimer=null; }
+    S.transportReady=false;
+  }
+  if(hostClients && hostClients.length) stopHostMqtt(hostClients,true);
+  if(guestClient){ try{ guestClient.end(); }catch(e){} }
 }
 function leaveRoom(notify){
-  if(S.role==="host" && notify) broadcast({type:"roomClosed"});
-  destroyPeer();
+  var sends=[];
+  if(notify && S.role==="host") sends.push(broadcast({type:"roomClosed"}));
+  if(notify && S.role==="guest" && S.conn) sends.push(sendToHost({type:"bye"}));
+  var captured={hostClients:S.mqttClients,guestClient:S.mqttClient};
+  S.transportGen++;
+  stopHeartbeat();
   S.role=null; S.players=[]; S.myId=null; S.secret=null; S.result=null;
   S.welcomed=false; S.joining=false;
   S.hostRound=null; S.round=0; S.myVote=null;
+  S.conn=null; S.conns={}; S.hostSessions={};
   $("conn-banner").classList.remove("show");
   clearError();
   showScreen("home");
+  /* Dar tiempo a que salga el aviso de cierre antes de cortar el relé. */
+  if(sends.length){
+    setTimeout(function(){ destroyTransport(captured); },600);
+  } else {
+    destroyTransport(captured);
+  }
 }
 
 /* ================= Categorías personalizadas (solo anfitrión) =================
    Viven en el móvil del anfitrión. Nunca se envía la lista a los demás:
-   por P2P viajan solo el nombre (para el resumen de la sala y la pista)
+   por el relé viajan solo el nombre (para el resumen de la sala y la pista)
    y, en el reparto, la palabra de cada jugador no impostor. */
 var CUSTOM_STORAGE_KEY = "el-impostor-categorias-personalizadas-v1";
 function loadCustomCategories(){
@@ -998,24 +1099,22 @@ function createRoom(name){
   var btn=$("btn-create");
   btn.disabled=true; btn.textContent="Creando sala…";
   S.role="host"; S.myName=name; S.myId="host"; S.createRetries=0;
-  S.transportReady=false;
-  S.code=makeCode();
+  S.transportReady=false; S.welcomed=false;
+  S.code=makeCode(); S.roomCreatedAt=Date.now();
+  S.hostInstanceId=randId(10);
+  S.seenMids={}; S.hostSessions={}; S.conns={};
+  S.roomKeyCode=""; S.roomKeyPromise=null;
   S.players=[{id:"host",name:name,isHost:true,connected:true,score:0}];
   S.round=0;
-  /* Las dos vías a la vez: si el servidor de PeerJS da "server-error",
-     la sala sigue viva por la vía MQTT y los invitados entran por ahí. */
+  S.transportGen++;
   startHostMqtt();
   S.createTimeout=setTimeout(function(){
     if(S.role==="host" && !S.transportReady){
       leaveRoom(false);
       btn.disabled=false; btn.textContent="Crear sala";
-      showError("No se ha podido crear la sala: no responde ningún servidor de conexión. Revisa tu conexión a internet e inténtalo de nuevo.");
+      showError("No se ha podido crear la sala: ningún servidor de mensajería responde. Revisa tu conexión a internet e inténtalo de nuevo.");
     }
   },20000);
-  ensurePeerLoaded(function(ok){
-    if(S.role!=="host" || !ok) return;
-    tryCreatePeer();
-  });
 }
 function hostTransportReady(){
   if(S.role!=="host" || S.transportReady) return;
@@ -1025,122 +1124,147 @@ function hostTransportReady(){
   btn.disabled=false; btn.textContent="Crear sala";
   readSettings();
   renderLobby(); showScreen("lobby");
-}
-function tryCreatePeer(){
-  if(S.role!=="host" || typeof Peer==="undefined") return;
-  var peer;
-  try{ peer=new Peer(PEER_PREFIX+S.code.toLowerCase(),PEER_CONFIG); }
-  catch(e){ return; }
-  S.peer=peer;
-  peer.on("open",function(){ if(S.peer===peer) hostTransportReady(); });
-  peer.on("connection",function(conn){ hostOnConnection(conn); });
-  peer.on("error",function(err){
-    if(S.peer!==peer) return;
-    var type=err && err.type;
-    if(type==="unavailable-id" && !S.transportReady && S.createRetries<6){
-      /* Código ocupado en PeerJS y aún sin sala: código nuevo y a empezar
-         (la escucha MQTT se mueve al código nuevo). */
-      S.createRetries++;
-      try{ peer.destroy(); }catch(e){}
-      S.peer=null;
-      S.code=makeCode();
-      stopHostMqtt();
-      startHostMqtt();
-      tryCreatePeer();
-      return;
-    }
-    if((type==="server-error" || type==="network" ||
-        type==="socket-error" || type==="socket-closed") && S.createRetries<3){
-      S.createRetries++;
-      try{ peer.destroy(); }catch(e){}
-      S.peer=null;
-      setTimeout(tryCreatePeer,1000*S.createRetries);
-      return;
-    }
-    /* Otros errores: si la vía MQTT funciona, la sala sigue viva. */
-  });
-  peer.on("disconnected",function(){
-    /* Se cayó la conexión con el servidor de señalización: intentar reconectar
-       para que puedan seguir uniéndose jugadores. Las conexiones ya abiertas siguen. */
-    if(S.role==="host" && S.peer===peer && !peer.destroyed){
-      try{ peer.reconnect(); }catch(e){}
-    }
-  });
+  startHeartbeat();
 }
 function startHostMqtt(){
+  var gen=S.transportGen, code=S.code;
+  var clients=[];
+  S.mqttClients=clients;
   ensureMqttLoaded(function(ok){
-    if(!ok || S.role!=="host") return;
+    if(gen!==S.transportGen || S.role!=="host") return;
+    if(!ok){
+      if(S.createTimeout){ clearTimeout(S.createTimeout); S.createTimeout=null; }
+      leaveRoom(false);
+      var btn=$("btn-create");
+      btn.disabled=false; btn.textContent="Crear sala";
+      showError("No se ha podido cargar el sistema de conexión. Revisa tu conexión a internet e inténtalo de nuevo.");
+      return;
+    }
     MQTT_BROKERS.forEach(function(url){
       var client;
       try{
-        client=mqtt.connect(url,{clientId:"imp-h-"+randId(10),clean:true,
-          connectTimeout:8000,reconnectPeriod:3000,keepalive:30});
+        client=mqtt.connect(url,{
+          clientId:"imp-h-"+S.hostInstanceId+"-"+randId(4),
+          clean:true,connectTimeout:8000,reconnectPeriod:3000,keepalive:30,
+          will:{topic:topicPresence(code),qos:1,retain:true,
+                payload:JSON.stringify({v:2,kind:"presence",alive:false,
+                  ts:0,host:S.hostInstanceId,code:code})}
+        });
       }catch(e){ return; }
-      S.mqttClients.push(client);
+      client.__broker=url;
+      client.__roomCode=code;
+      client.__hostInstanceId=S.hostInstanceId;
+      client.__everReady=false;
+      client.__inQueue=Promise.resolve();
+      clients.push(client);
       client.on("connect",function(){
-        if(S.mqttClients.indexOf(client)<0) return;
-        client.subscribe(signalTopic(S.code,"host"),{qos:1},function(err){
-          if(!err) hostTransportReady();
+        if(S.mqttClients!==clients) return;
+        if(client.__everReady){
+          /* Reconexión: volver a escuchar y anunciar que la sala vive. */
+          client.subscribe([topicPresence(code),topicHost(code)],{qos:1},
+            function(err){ if(!err) publishPresence(client,true); });
+          return;
+        }
+        /* Primera conexión: primero mirar si ya hay otra sala viva con
+           este código en este broker (presencia retained) antes de
+           aceptar jugadores. */
+        client.subscribe(topicPresence(code),{qos:1},function(err){
+          if(err || S.mqttClients!==clients) return;
+          setTimeout(function(){
+            if(S.mqttClients!==clients || client.__conflict) return;
+            client.subscribe(topicHost(code),{qos:1},function(err2){
+              if(err2 || S.mqttClients!==clients) return;
+              client.__everReady=true;
+              publishPresence(client,true);
+              hostTransportReady();
+            });
+          },900);
         });
       });
       client.on("message",function(topic,payload){
-        if(S.mqttClients.indexOf(client)>=0) hostMqttMessage(client,payload);
+        if(S.mqttClients!==clients) return;
+        if(topic===topicPresence(code)){ hostPresenceMessage(client,payload); return; }
+        if(topic!==topicHost(code)) return;
+        client.__inQueue=client.__inQueue.then(function(){
+          return hostIncoming(client,payload);
+        }).catch(function(){});
       });
       client.on("error",function(){});
     });
   });
 }
-function hostMqttMessage(client,payload){
-  if(S.role!=="host") return;
+function hostPresenceMessage(client,payload){
   var msg;
   try{ msg=JSON.parse(payload.toString()); }catch(e){ return; }
-  if(!msg || !msg.from) return;
-  if(msg.kind==="offer") hostMqttOffer(client,msg);
-  else if(msg.kind==="ice"){
-    var session=S.mqttSessions[msg.from];
-    if(session) addRemoteIce(session,msg.candidate);
+  if(!msg || !msg.alive || msg.host===S.hostInstanceId) return;
+  if(!msg.ts || Date.now()-msg.ts>30000) return; /* presencia vieja: sala muerta */
+  /* Ya hay otra sala viva con este código en este broker. */
+  client.__conflict=true;
+  var canRegen=S.players.length<=1 && S.createRetries<3 &&
+    Date.now()-S.roomCreatedAt<25000 && Date.now()-S.lastRegenAt>2000;
+  if(canRegen){
+    /* Nadie ha entrado aún: código nuevo y a empezar en todos los brokers. */
+    S.lastRegenAt=Date.now();
+    S.createRetries++;
+    var oldClients=S.mqttClients;
+    S.code=makeCode(); S.roomCreatedAt=Date.now();
+    S.roomKeyCode=""; S.roomKeyPromise=null;
+    S.seenMids={}; S.hostSessions={}; S.conns={};
+    S.transportGen++;
+    stopHostMqtt(oldClients,false);
+    startHostMqtt();
+    if(S.transportReady) renderLobby();
+  } else {
+    /* Con jugadores dentro no se cambia el código: se abandona solo
+       este broker (sin publicar presencia muerta: pisaría la otra sala). */
+    var idx=S.mqttClients.indexOf(client);
+    if(idx>=0) S.mqttClients.splice(idx,1);
+    try{ client.end(); }catch(e){}
   }
 }
-function hostMqttOffer(client,msg){
-  var guestKey=msg.from;
-  var old=S.mqttSessions[guestKey];
-  if(old && old.conn && old.conn.open) return; /* ese invitado ya está dentro */
-  if(old){ try{ old.pc.close(); }catch(e){} }
-  var pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
-  var session={pc:pc,conn:null,remoteSet:false,pendingIce:[]};
-  S.mqttSessions[guestKey]=session;
-  pc.ondatachannel=function(ev){
-    var conn=makeRtcConn(pc,ev.channel);
-    session.conn=conn;
-    hostOnConnection(conn);
-  };
-  pc.onicecandidate=function(ev){
-    if(ev.candidate) publishSignal(client,signalTopic(S.code,"g/"+guestKey),
-      {v:1,from:"host",kind:"ice",
-       candidate:ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate});
-  };
-  pc.setRemoteDescription(msg.sdp).then(function(){
-    session.remoteSet=true;
-    session.pendingIce.forEach(function(c){ addRemoteIce(session,c); });
-    session.pendingIce=[];
-    return pc.createAnswer();
-  }).then(function(answer){
-    return pc.setLocalDescription(answer);
-  }).then(function(){
-    publishSignal(client,signalTopic(S.code,"g/"+guestKey),
-      {v:1,from:"host",kind:"answer",
-       sdp:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
-  }).catch(function(){});
-}
-function hostOnConnection(conn){
-  conn.on("data",function(msg){ hostOnMessage(conn,msg); });
-  conn.on("close",function(){ hostOnDisconnect(conn); });
-  conn.on("error",function(){ hostOnDisconnect(conn); });
+function hostIncoming(client,payload){
+  var env;
+  try{ env=JSON.parse(payload.toString()); }catch(e){ return Promise.resolve(); }
+  if(!env || typeof env.from!=="string" ||
+     !/^[a-z0-9]{8,24}$/.test(env.from)) return Promise.resolve();
+  if(seenBefore(env.mid)) return Promise.resolve();
+  return decryptEnvelope(env,S.code).then(function(msg){
+    if(!msg || !msg.type || S.role!=="host") return;
+    var session=S.hostSessions[env.from];
+    if(!session){
+      session={guestKey:env.from,client:client,lastSeen:Date.now(),conn:null};
+      session.conn=makeHostConn(session);
+      S.hostSessions[env.from]=session;
+    }
+    session.lastSeen=Date.now();
+    if(msg.type==="bye"){
+      /* Solo vale la despedida del broker activo: al probar varios en
+         paralelo, cerrar los perdedores no debe expulsar al jugador. */
+      if(session.client===client) hostOnDisconnect(session.conn);
+      return;
+    }
+    session.client=client;
+    if(msg.type==="heartbeat" || msg.type==="confirm"){
+      var pid=session.conn.__playerId;
+      var p=pid?playerById(pid):null;
+      if(p && !p.connected){
+        p.connected=true;
+        broadcastLobby();
+        if(S.hostRound && S.phase!=="lobby") sendPhaseStateTo(pid);
+      } else if(msg.type==="confirm" && pid){
+        if(S.phase==="lobby")
+          sendTo(pid,{type:"lobby",players:publicPlayers(),
+                      settings:S.settings,round:S.round});
+        else if(S.hostRound) sendPhaseStateTo(pid);
+      }
+      return;
+    }
+    hostOnMessage(session.conn,msg,client);
+  });
 }
 function hostOnDisconnect(conn){
   var pid=conn.__playerId;
   if(!pid) return;
-  if(S.conns[pid]===conn) delete S.conns[pid];
   var p=playerById(pid);
   if(p && p.connected){
     p.connected=false;
@@ -1148,15 +1272,15 @@ function hostOnDisconnect(conn){
     maybeFinishVote();
   }
 }
-function hostOnMessage(conn,msg){
+function hostOnMessage(conn,msg,viaClient){
   if(!msg || !msg.type) return;
-  if(msg.type==="join"){ hostHandleJoin(conn,msg); return; }
+  if(msg.type==="join"){ hostHandleJoin(conn,msg,viaClient); return; }
   var pid=conn.__playerId;
   if(!pid) return;
   if(msg.type==="vote"){ hostHandleVote(pid,msg.targetId); }
   else if(msg.type==="guess"){ hostHandleGuess(pid,msg.text); }
 }
-function hostHandleJoin(conn,msg){
+function hostHandleJoin(conn,msg,viaClient){
   var name=String(msg.name||"").trim().slice(0,20) || "Jugador";
   /* Reintento del mismo invitado (reenvía su "join" hasta recibir el
      welcome): responder otra vez sin crear un jugador duplicado. */
@@ -1165,9 +1289,11 @@ function hostHandleJoin(conn,msg){
     if(already){
       already.connected=true;
       S.conns[already.id]=conn;
-      sendTo(already.id,{type:"welcome", playerId:already.id, code:S.code,
-                         yourName:already.name, renamed:false,
-                         players:publicPlayers(), settings:S.settings, round:S.round});
+      var welcomeAgain={type:"welcome", playerId:already.id, code:S.code,
+                         yourName:already.name, renamed:false, phase:S.phase,
+                         players:publicPlayers(), settings:S.settings, round:S.round};
+      if(viaClient) conn.sendVia(viaClient,welcomeAgain);
+      else sendTo(already.id,welcomeAgain);
       if(S.hostRound && S.phase!=="lobby") sendPhaseStateTo(already.id);
       return;
     }
@@ -1200,9 +1326,11 @@ function hostHandleJoin(conn,msg){
   }
   conn.__playerId=player.id;
   S.conns[player.id]=conn;
-  sendTo(player.id,{type:"welcome", playerId:player.id, code:S.code,
-                    yourName:player.name, renamed:renamed,
-                    players:publicPlayers(), settings:S.settings, round:S.round});
+  var welcome={type:"welcome", playerId:player.id, code:S.code,
+                    yourName:player.name, renamed:renamed, phase:S.phase,
+                    players:publicPlayers(), settings:S.settings, round:S.round};
+  if(viaClient) conn.sendVia(viaClient,welcome);
+  else sendTo(player.id,welcome);
   broadcastLobby();
   /* Si hay una ronda en curso, ponerle al día (reconexión o espectador). */
   if(S.hostRound && S.phase!=="lobby") sendPhaseStateTo(player.id);
@@ -1401,216 +1529,199 @@ function sendPhaseStateTo(playerId){
 function joinRoom(code,name,isReconnect){
   clearError();
   S.role="guest"; S.myName=name; S.code=code; S.joining=true; S.welcomed=false;
+  /* guestKey estable por sala: los reintentos y reconexiones son
+     idempotentes, el anfitrión no crea jugadores duplicados. */
+  if(!S.guestKey || S.guestKeyCode!==code){
+    S.guestKey=randId(12); S.guestKeyCode=code;
+  }
+  S.seenMids={};
+  if(S.roomKeyCode!==code){ S.roomKeyCode=""; S.roomKeyPromise=null; }
   var btn=$("btn-join");
-  if(!isReconnect){ btn.disabled=true; btn.textContent="Conectando…"; }
+  if(!isReconnect){ btn.disabled=true; btn.textContent="Conectando con la sala…"; }
   startJoin(code,name,isReconnect,btn);
 }
-/* Entrada con dos vías: primero PeerJS (con un reintento si su servidor
-   da "server-error"); si esa vía no consigue entrar, se prueba la vía
-   MQTT broker a broker. Solo se muestra error si fallan todas. */
+/* Entrada en paralelo: el invitado se conecta a todos los brokers a la
+   vez, publica su "join" en cada uno y se queda con el primero que le
+   responda con el welcome; los demás se cierran. El anfitrión escucha
+   en todos, así que basta con que un broker funcione en ambas redes. */
 function startJoin(code,name,isReconnect,btn){
-  var settled=false, retryTimer=null, attemptTimer=null;
+  var guestKey=S.guestKey;
+  var settled=false, winner=null, clients=[];
+  var joinTimer=null, trialTimer=null, slowTimer=null;
+  S.transportGen++;
   function clearTimers(){
-    if(retryTimer) clearInterval(retryTimer);
-    if(attemptTimer) clearTimeout(attemptTimer);
-    retryTimer=null; attemptTimer=null;
+    if(joinTimer) clearInterval(joinTimer);
+    if(trialTimer) clearTimeout(trialTimer);
+    if(slowTimer) clearTimeout(slowTimer);
+    joinTimer=trialTimer=slowTimer=null;
+  }
+  function closeOthers(keep){
+    clients.forEach(function(c){
+      if(c!==keep){ try{ c.end(); }catch(e){} }
+    });
   }
   function fail(message){
     if(settled) return;
-    settled=true; clearTimers(); S.joining=false;
+    settled=true; clearTimers(); closeOthers(null);
+    S.joining=false; S.mqttClient=null; S.conn=null; S.role=null;
     btn.disabled=false; btn.textContent="Unirme a la sala";
-    destroyPeer(); S.role=null;
     showError(message);
   }
-  function attachConn(conn,onCloseBeforeWelcome){
-    S.conn=conn;
-    var sendJoin=function(){ safeSend(conn,{type:"join",name:name}); };
-    conn.on("open",sendJoin);
-    /* Reenviar el "join" hasta que el anfitrión confirme: si el primer
-       mensaje se pierde por el camino, la entrada no se queda colgada.
-       El anfitrión responde a los reintentos sin duplicar al jugador. */
-    if(retryTimer) clearInterval(retryTimer);
-    retryTimer=setInterval(function(){ if(!settled) sendJoin(); },2500);
-    conn.on("data",function(msg){
-      if(msg && (msg.type==="welcome" || msg.type==="joinError")){
-        settled=true; clearTimers();
-      }
-      guestOnMessage(msg);
+  function publishJoin(client){
+    if(client.connected)
+      publishEnvelope(client,topicHost(code),guestKey,
+        {type:"join",name:name},code);
+  }
+  function attachClient(client){
+    client.__inQueue=Promise.resolve();
+    client.on("connect",function(){
+      client.subscribe([topicGuest(code,guestKey),topicPresence(code)],
+        {qos:1},function(err){
+          if(err) return;
+          if(!settled){ publishJoin(client); return; }
+          if(client===winner){
+            /* Reconexión automática del broker ganador: rejoin
+               idempotente para resincronizar la fase. */
+            $("conn-banner").classList.remove("show");
+            publishJoin(client);
+          }
+        });
     });
-    conn.on("close",function(){
-      if(!settled) onCloseBeforeWelcome();
-      else if(S.role==="guest" && S.phase!=="home"){
-        $("conn-banner-text").textContent="Se ha perdido la conexión con la sala "+S.code+".";
-        $("conn-banner").classList.add("show");
+    client.on("message",function(topic,payload){
+      if(topic===topicPresence(code)){ guestPresence(payload); return; }
+      if(topic!==topicGuest(code,guestKey)) return;
+      client.__inQueue=client.__inQueue.then(function(){
+        return guestIncoming(client,payload);
+      }).catch(function(){});
+    });
+    client.on("close",function(){
+      if(settled && client===winner && S.welcomed && S.phase!=="home"){
+        setTimeout(function(){
+          if(!client.connected && S.mqttClient===client){
+            $("conn-banner-text").textContent=
+              "Se ha perdido la conexión con la sala "+code+".";
+            $("conn-banner").classList.add("show");
+          }
+        },8000);
       }
     });
-    conn.on("error",function(){
-      if(settled && S.role==="guest" && S.phase!=="home")
-        $("conn-banner").classList.add("show");
+    client.on("error",function(){});
+  }
+  function guestIncoming(client,payload){
+    var env;
+    try{ env=JSON.parse(payload.toString()); }catch(e){ return Promise.resolve(); }
+    if(!env || env.from!=="host") return Promise.resolve();
+    if(settled && client!==winner) return Promise.resolve();
+    if(seenBefore(env.mid)) return Promise.resolve();
+    return decryptEnvelope(env,code).then(function(msg){
+      if(!msg || !msg.type) return;
+      S.lastHostSeen=Date.now();
+      if(!settled && msg.type==="welcome"){
+        settled=true; winner=client;
+        clearTimers(); closeOthers(client);
+        S.mqttClient=client;
+        S.conn=makeGuestConn(client,code,guestKey);
+        guestOnMessage(msg);
+        /* Confirmar el broker ganador para que el anfitrión dirija
+           ahí todos los mensajes siguientes. */
+        sendToHost({type:"confirm"});
+        startHeartbeat();
+        return;
+      }
+      if(!settled && msg.type==="joinError"){
+        settled=true; clearTimers(); closeOthers(null);
+        guestOnMessage(msg);
+        return;
+      }
+      if(settled && client===winner) guestOnMessage(msg);
     });
   }
-  function attemptPeer(n){
+  ensureMqttLoaded(function(ok){
     if(settled) return;
-    if(!isReconnect)
-      btn.textContent=n>1 ? "Reintentando la conexión…" : "Conectando…";
-    ensurePeerLoaded(function(ok){
-      if(settled) return;
-      if(!ok || typeof Peer==="undefined"){ attemptMqtt(0); return; }
-      var peer;
-      try{ peer=new Peer(PEER_CONFIG); }
-      catch(e){ attemptMqtt(0); return; }
-      S.peer=peer;
-      var done=false;
-      function teardown(){
-        if(attemptTimer) clearTimeout(attemptTimer);
-        if(retryTimer) clearInterval(retryTimer);
-        retryTimer=null;
-        try{ if(S.conn) S.conn.close(); }catch(e){}
-        S.conn=null;
-        try{ peer.destroy(); }catch(e){}
-        if(S.peer===peer) S.peer=null;
-      }
-      function nextVia(){
-        if(done || settled) return;
-        done=true; teardown(); attemptMqtt(0);
-      }
-      attemptTimer=setTimeout(nextVia,10000);
-      peer.on("open",function(){
-        if(done || settled) return;
-        var conn=peer.connect(PEER_PREFIX+code.toLowerCase(),{reliable:true});
-        attachConn(conn,nextVia);
-      });
-      peer.on("error",function(err){
-        if(done || settled) return;
-        var type=err && err.type;
-        if(type==="browser-incompatible"){
-          done=true;
-          fail("Este navegador no permite la conexión directa entre móviles que usa el juego. Prueba con Safari o Chrome actualizados.");
-          return;
-        }
-        if((type==="server-error" || type==="network" ||
-            type==="socket-error" || type==="socket-closed") && n<2){
-          /* El servidor de PeerJS no responde: un reintento y, si sigue
-             fallando, la vía alternativa. Nunca error a la primera. */
-          done=true; teardown();
-          setTimeout(function(){ attemptPeer(n+1); },900);
-          return;
-        }
-        /* peer-unavailable y demás: el anfitrión puede estar solo en la
-           vía alternativa, así que se prueba antes de rendirse. */
-        nextVia();
-      });
-      peer.on("disconnected",function(){
-        if(S.welcomed && S.peer===peer && !peer.destroyed){
-          try{ peer.reconnect(); }catch(e){}
-        }
-      });
-    });
-  }
-  function attemptMqtt(i){
-    if(settled) return;
-    if(i>=MQTT_BROKERS.length){
-      fail("No se ha podido conectar con la sala "+code+" por ninguna vía. Comprueba el código, que el anfitrión tenga la página abierta y en primer plano en su móvil (sin cambiar de app) y tu conexión a internet. Si estás probando tú solo desde una ventana privada del mismo móvil, el anfitrión queda en segundo plano y no puede aceptar la entrada: prueba desde otro móvil.");
+    if(!ok){
+      fail("No se ha podido cargar el sistema de conexión. Revisa tu conexión a internet e inténtalo de nuevo.");
       return;
     }
-    if(!isReconnect) btn.textContent="Probando otra vía de conexión…";
-    ensureMqttLoaded(function(ok){
-      if(settled) return;
-      if(!ok){ attemptMqtt(MQTT_BROKERS.length); return; }
-      var guestKey=randId(12);
+    MQTT_BROKERS.forEach(function(url){
       var client;
       try{
-        client=mqtt.connect(MQTT_BROKERS[i],{clientId:"imp-g-"+guestKey,
-          clean:true,connectTimeout:7000,reconnectPeriod:0,keepalive:30});
-      }catch(e){ attemptMqtt(i+1); return; }
-      S.mqttClient=client;
-      var pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
-      var conn=makeRtcConn(pc,pc.createDataChannel("game"));
-      var session={pc:pc,remoteSet:false,pendingIce:[]};
-      var offerSent=false, iceBuffer=[], done=false;
-      function nextBroker(){
-        if(done || settled) return;
-        done=true;
-        if(attemptTimer) clearTimeout(attemptTimer);
-        if(retryTimer) clearInterval(retryTimer);
-        retryTimer=null;
-        try{ conn.close(); }catch(e){}
-        try{ client.end(true); }catch(e){}
-        if(S.conn===conn) S.conn=null;
-        if(S.mqttClient===client) S.mqttClient=null;
-        attemptMqtt(i+1);
-      }
-      attemptTimer=setTimeout(nextBroker,7000);
-      attachConn(conn,nextBroker);
-      pc.onicecandidate=function(ev){
-        if(!ev.candidate) return;
-        var cand=ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate;
-        /* Esperar a que salga la oferta: si un candidato llegara antes,
-           el anfitrión aún no tendría sesión donde guardarlo. */
-        if(!offerSent){ iceBuffer.push(cand); return; }
-        publishSignal(client,signalTopic(code,"host"),
-          {v:1,from:guestKey,kind:"ice",candidate:cand});
-      };
-      client.on("connect",function(){
-        client.subscribe(signalTopic(code,"g/"+guestKey),{qos:1},function(err){
-          if(err || done || settled) return;
-          pc.createOffer().then(function(offer){
-            return pc.setLocalDescription(offer);
-          }).then(function(){
-            publishSignal(client,signalTopic(code,"host"),
-              {v:1,from:guestKey,kind:"offer",
-               sdp:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
-            offerSent=true;
-            iceBuffer.forEach(function(cand){
-              publishSignal(client,signalTopic(code,"host"),
-                {v:1,from:guestKey,kind:"ice",candidate:cand});
-            });
-            iceBuffer=[];
-          }).catch(function(){ nextBroker(); });
+        client=mqtt.connect(url,{
+          clientId:"imp-g-"+guestKey+"-"+randId(4),
+          clean:true,connectTimeout:8000,reconnectPeriod:2500,keepalive:30,
+          will:{topic:topicHost(code),qos:1,retain:false,
+                payload:JSON.stringify({v:2,mid:msgId(),from:guestKey,
+                  msg:{type:"bye"}})}
         });
-      });
-      client.on("message",function(topic,payload){
-        var msg;
-        try{ msg=JSON.parse(payload.toString()); }catch(e){ return; }
-        if(!msg) return;
-        if(msg.kind==="answer" && msg.sdp){
-          pc.setRemoteDescription(msg.sdp).then(function(){
-            session.remoteSet=true;
-            session.pendingIce.forEach(function(c){ addRemoteIce(session,c); });
-            session.pendingIce=[];
-          }).catch(function(){});
-        } else if(msg.kind==="ice"){
-          addRemoteIce(session,msg.candidate);
-        }
-      });
-      /* Si el broker se cae antes de abrir el canal, siguiente broker.
-         Si el canal ya abrió, el broker ya no hace falta. */
-      client.on("error",function(){ if(!settled && !conn.open) nextBroker(); });
-      client.on("close",function(){ if(!settled && !conn.open) nextBroker(); });
+      }catch(e){ return; }
+      client.__broker=url;
+      clients.push(client);
+      attachClient(client);
     });
+    if(clients.length===0){
+      fail("No se ha podido conectar con la sala "+code+". Revisa tu conexión a internet e inténtalo de nuevo.");
+      return;
+    }
+    /* Reenviar el join hasta recibir el welcome: si el anfitrión aún
+       está conectándose a ese broker, el siguiente intento entra. */
+    joinTimer=setInterval(function(){
+      if(!settled) clients.forEach(publishJoin);
+    },2500);
+    if(!isReconnect){
+      slowTimer=setTimeout(function(){
+        if(!settled) btn.textContent="Sigue intentando conectar…";
+      },7000);
+    }
+    trialTimer=setTimeout(function(){
+      fail("No se ha podido conectar con la sala "+code+". Comprueba el código, que el anfitrión tenga la página abierta y en primer plano en su móvil (sin cambiar de app) y tu conexión a internet. Si estás probando tú solo desde una ventana privada del mismo móvil, el anfitrión queda en segundo plano y no puede aceptar la entrada: prueba desde otro móvil u ordenador.");
+    },15000);
+  });
+}
+function guestPresence(payload){
+  var msg;
+  try{ msg=JSON.parse(payload.toString()); }catch(e){ return; }
+  if(!msg) return;
+  if(msg.alive){
+    S.lastHostSeen=Date.now();
+    if(S.hostDeadTimer){ clearTimeout(S.hostDeadTimer); S.hostDeadTimer=null; }
+    if(S.welcomed) $("conn-banner").classList.remove("show");
+  } else if(S.welcomed && S.phase!=="home" && !S.hostDeadTimer){
+    /* Gracia: si el anfitrión se reconecta, su latido vuelve enseguida. */
+    S.hostDeadTimer=setTimeout(function(){
+      S.hostDeadTimer=null;
+      if(S.welcomed && S.phase!=="home" &&
+         Date.now()-S.lastHostSeen>6000){
+        $("conn-banner-text").textContent=
+          "El anfitrión se ha desconectado de la sala "+S.code+".";
+        $("conn-banner").classList.add("show");
+      }
+    },6000);
   }
-  attemptPeer(1);
 }
 function guestOnMessage(msg){
   if(!msg || !msg.type) return;
   var btn=$("btn-join");
   switch(msg.type){
     case "welcome":
-      if(S.welcomed && msg.playerId===S.myId) break; /* welcome repetido por un reintento */
+      if(S.welcomed && msg.playerId!==S.myId) break; /* otra sala con el mismo código */
+      var wasWelcomed=S.welcomed;
       S.welcomed=true;
       S.myId=msg.playerId; S.code=msg.code; S.players=msg.players;
       S.settings=msg.settings; S.round=msg.round||0; S.joining=false;
       btn.disabled=false; btn.textContent="Unirme a la sala";
       $("conn-banner").classList.remove("show");
-      var renamedFrom=(msg.renamed && msg.yourName && msg.yourName!==S.myName) ? S.myName : null;
+      var renamedFrom=(!wasWelcomed && msg.renamed && msg.yourName && msg.yourName!==S.myName) ? S.myName : null;
       if(msg.yourName) S.myName=msg.yourName;
-      renderLobby(); showScreen("lobby");
+      renderLobby();
+      /* En una reconexión a mitad de ronda, el estado de fase llega
+         justo después del welcome y manda él. */
+      if(!wasWelcomed || msg.phase==="lobby" ||
+         S.phase==="home" || S.phase==="lobby") showScreen("lobby");
       if(renamedFrom) showInfo("Ya había un «"+renamedFrom+"» en la sala, así que has entrado como «"+msg.yourName+"».");
       break;
     case "joinError":
       btn.disabled=false; btn.textContent="Unirme a la sala";
       showError(msg.message||"No has podido entrar en la sala.");
-      destroyPeer(); S.role=null; showScreen("home");
+      destroyTransport(); S.role=null; showScreen("home");
       break;
     case "lobby":
       S.players=msg.players; S.settings=msg.settings; S.round=msg.round||S.round;
@@ -2034,18 +2145,36 @@ function init(){
     if(S.role!=="guest") return;
     $("conn-banner").classList.remove("show");
     var code=S.code, name=S.myName;
-    destroyPeer();
+    destroyTransport();
     joinRoom(code,name,true);
   });
 
   document.addEventListener("visibilitychange",function(){
     if(document.visibilityState!=="visible") return;
-    if(S.peer && S.peer.disconnected && !S.peer.destroyed){
-      try{ S.peer.reconnect(); }catch(e){}
+    if(S.role==="host"){
+      S.mqttClients.forEach(function(c){
+        if(c.connected) publishPresence(c,true);
+        else if(c.reconnect) try{ c.reconnect(); }catch(e){}
+      });
+    } else if(S.role==="guest" && S.welcomed){
+      if(S.mqttClient && !S.mqttClient.connected && S.mqttClient.reconnect){
+        try{ S.mqttClient.reconnect(); }catch(e){}
+      }
+      sendToHost({type:"heartbeat"});
     }
   });
   window.addEventListener("beforeunload",function(){
-    if(S.role==="host") broadcast({type:"roomClosed"});
+    if(S.role==="host"){
+      broadcast({type:"roomClosed"});
+      S.mqttClients.forEach(function(c){
+        if(c.connected) publishPresence(c,false);
+      });
+    } else if(S.role==="guest" && S.mqttClient && S.mqttClient.connected){
+      try{
+        S.mqttClient.publish(topicHost(S.code),JSON.stringify(
+          {v:2,mid:msgId(),from:S.guestKey,msg:{type:"bye"}}),{qos:1});
+      }catch(e){}
+    }
   });
 }
 document.addEventListener("DOMContentLoaded",init);
